@@ -9,18 +9,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { createClient } from '@/lib/supabase/client';
-import { MARKETPLACE_ENABLED, copyAndOpenOrdersGroup, formatPkr } from '@/lib/marketplace/shared';
+import { INQUIRY_COLUMNS, MARKETPLACE_ENABLED, buildInquiryMessage, buildQuestionMessage, formatPkr, type InquiryRecord } from '@/lib/marketplace/shared';
+import { OrderInquiryPopup } from '@/components/marketplace/OrderInquiryPopup';
 
-interface MyOrder {
+interface MyOrder extends InquiryRecord {
   id: string;
-  order_no: string;
-  product_name: string;
-  package_title: string;
-  vendor_name: string;
-  price: number | string;
   status: string;
   problem_reason: string | null;
-  created_at: string;
   delivery_due_at: string | null;
   confirm_deadline_at: string | null;
 }
@@ -28,8 +23,8 @@ interface MyOrder {
 // Simple words for the customer
 const STATUS_TEXT: Record<string, { label: string; help: string }> = {
   requested: {
-    label: 'Order received',
-    help: 'Send your order on WhatsApp. We will reply with the payment details.',
+    label: 'Inquiry received',
+    help: 'Press "Show order message", join our WhatsApp group and send the message there. We will reply with the payment details.',
   },
   awaiting_payment: {
     label: 'Waiting for your payment',
@@ -134,6 +129,8 @@ function MyOrders() {
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
+  const [popup, setPopup] = useState<MyOrder | null>(null);
+  const closePopup = useCallback(() => setPopup(null), []);
 
   const load = useCallback(async () => {
     try {
@@ -149,13 +146,13 @@ function MyOrders() {
       const { data, error: err } = await supabase
         .from('mp_orders')
         .select(
-          'id, order_no, product_name, package_title, vendor_name, price, status, problem_reason, created_at, delivery_due_at, confirm_deadline_at'
+          INQUIRY_COLUMNS + ', status, problem_reason, delivery_due_at, confirm_deadline_at'
         )
         .eq('customer_id', uid)
         .order('created_at', { ascending: false })
         .limit(100);
       if (err) throw new Error(err.message);
-      setOrders((data ?? []) as MyOrder[]);
+      setOrders((data ?? []) as unknown as MyOrder[]);
       const { data: rv } = await supabase.from('mp_reviews').select('order_id, rating').eq('customer_id', uid);
       const map: Record<string, number> = {};
       (rv ?? []).forEach((r: { order_id: string; rating: number }) => {
@@ -254,11 +251,6 @@ function MyOrders() {
       <div className="space-y-4">
         {orders.map((o) => {
           const info = STATUS_TEXT[o.status] ?? { label: o.status, help: '' };
-          const waText = [
-            'Hello, I have a question about my order ' + o.order_no,
-            'Package: ' + o.product_name + ' (' + o.package_title + ')',
-            'Vendor: ' + o.vendor_name,
-          ].join('\n');
           return (
             <div
               key={o.id}
@@ -394,20 +386,25 @@ function MyOrders() {
                 )}
                 <button
                   type="button"
-                  onClick={async () => {
-                    const ok = await copyAndOpenOrdersGroup(waText);
-                    if (ok) toast.success('Message copied. Paste it in the WhatsApp group and send.');
-                    else toast.error('Could not copy. Please type your order ID ' + o.order_no + ' in the group.');
-                  }}
-                  className="inline-flex items-center rounded-md bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white hover:opacity-90"
+                  onClick={() => setPopup(o)}
+                  className="inline-flex items-center rounded-md bg-[#128C4B] px-3 py-1.5 text-xs font-bold text-white hover:opacity-90"
                 >
-                  Ask in our WhatsApp group
+                  {o.status === 'requested' ? 'Show order message' : 'Ask in our WhatsApp group'}
                 </button>
               </div>
             </div>
           );
         })}
       </div>
+
+      {popup && (
+        <OrderInquiryPopup
+          orderNo={popup.order_no}
+          kind={popup.status === 'requested' ? 'order' : 'question'}
+          message={popup.status === 'requested' ? buildInquiryMessage(popup) : buildQuestionMessage(popup)}
+          onClose={closePopup}
+        />
+      )}
     </div>
   );
 }

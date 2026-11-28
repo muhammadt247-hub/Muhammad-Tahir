@@ -173,57 +173,115 @@ export function getBadges(list: MpListing[]): Record<string, string[]> {
 // Orders WhatsApp number (digits only, with country code)
 export const ORDERS_WHATSAPP = '923216757002';
 
-export interface OrderMessageInput {
-  orderNo: string;
-  customerName: string;
-  customerWhatsapp: string;
-  customerEmail: string;
-  productName: string;
-  packageTitle: string;
-  vendorName: string;
-  price: number;
-  notes: string;
-}
-
-// Builds the ready-to-send WhatsApp message. It never contains the vendor cost or commission.
-export function buildOrderMessage(o: OrderMessageInput): string {
-  const lines = [
-    'NEW ORDER - OrbinexaCSV',
-    'Order ID: ' + o.orderNo,
-    '',
-    'Customer: ' + o.customerName,
-    'WhatsApp: ' + o.customerWhatsapp,
-  ];
-  if (o.customerEmail) lines.push('Email: ' + o.customerEmail);
-  lines.push(
-    '',
-    'Package: ' + o.productName + ' (' + o.packageTitle + ')',
-    'Vendor: ' + o.vendorName,
-    'Price: ' + formatPkr(o.price),
-  );
-  if (o.notes) lines.push('', 'Notes: ' + o.notes);
-  lines.push('', 'I want to pay. Please send payment details.');
-  return lines.join('\n');
-}
-
-export function buildWhatsAppLink(message: string): string {
-  return 'https://wa.me/' + ORDERS_WHATSAPP + '?text=' + encodeURIComponent(message);
-}
+// Name shown to buyers in the order popup and message
+export const MARKETPLACE_NAME = 'NOIR Marketplace';
 
 // Orders WhatsApp group (the moderators are in it and reply there).
 // Do not add vendors to this group: order messages contain the customer's phone and email.
 export const ORDERS_GROUP_LINK = 'https://chat.whatsapp.com/J8FFXJSCyIoIx2VvRTcx4K';
 
-// A group link cannot fill in the message, so we copy it first and the buyer pastes it in the group.
-// Returns true when the message was copied.
-export async function copyAndOpenOrdersGroup(message: string): Promise<boolean> {
-  let copied = false;
+// What an order request holds (same names as the mp_orders table)
+export interface InquiryRecord {
+  order_no: string;
+  created_at: string;
+  customer_name: string;
+  customer_whatsapp: string;
+  customer_email: string | null;
+  product_name: string;
+  package_title: string;
+  vendor_name: string;
+  price: number | string;
+  notes: string | null;
+  delivery_hours: number | null;
+  package_warranty: string | null;
+  package_duration_months: number | null;
+}
+
+export const INQUIRY_COLUMNS =
+  'id, order_no, created_at, customer_name, customer_whatsapp, customer_email, product_name, package_title, vendor_name, price, notes, delivery_hours, package_warranty, package_duration_months';
+
+// Simple inquiry words for the order statuses. Pending and Contacted are NOT confirmed orders.
+export const INQUIRY_STATUSES = ['Pending', 'Contacted', 'Processing', 'Completed', 'Cancelled'] as const;
+export type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
+
+export function inquiryStatus(orderStatus: string): InquiryStatus {
+  if (orderStatus === 'requested') return 'Pending';
+  if (orderStatus === 'awaiting_payment') return 'Contacted';
+  if (orderStatus === 'completed') return 'Completed';
+  if (orderStatus === 'cancelled' || orderStatus === 'refunded') return 'Cancelled';
+  return 'Processing';
+}
+
+// Always Pakistan time, so the buyer and the team read the same date and time
+export function formatInquiryDate(value: string): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return (
+    d.toLocaleString('en-GB', {
+      timeZone: 'Asia/Karachi',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }) + ' (PKT)'
+  );
+}
+
+// Builds the ready-to-send WhatsApp message. It never contains the vendor cost or commission.
+export function buildInquiryMessage(o: InquiryRecord): string {
+  const lines = [
+    '*NEW ORDER REQUEST*',
+    MARKETPLACE_NAME,
+    '',
+    'Inquiry ID: ' + o.order_no,
+    'Date and time: ' + formatInquiryDate(o.created_at),
+    '',
+    '*Buyer*',
+    'Name: ' + o.customer_name,
+    'WhatsApp: ' + o.customer_whatsapp,
+  ];
+  if (o.customer_email) lines.push('Email: ' + o.customer_email);
+  lines.push('', '*Order*', 'Product: ' + o.product_name, 'Package: ' + o.package_title, 'Vendor: ' + o.vendor_name, 'Price: ' + formatPkr(Number(o.price)));
+  if (o.package_duration_months) lines.push('Duration: ' + o.package_duration_months + (o.package_duration_months === 1 ? ' month' : ' months'));
+  if (o.package_warranty) lines.push('Warranty: ' + o.package_warranty);
+  if (o.delivery_hours) lines.push('Delivery: within ' + formatHours(o.delivery_hours) + ' after payment');
+  if (o.notes) lines.push('', '*Requirements*', o.notes);
+  lines.push('', 'I want to order this package. Please send me the payment details.');
+  return lines.join('\n');
+}
+
+// A question about an order that the team already knows
+export function buildQuestionMessage(o: Pick<InquiryRecord, 'order_no' | 'product_name' | 'package_title' | 'vendor_name'>): string {
+  return [
+    'Hello, I have a question about my order ' + o.order_no,
+    'Package: ' + o.product_name + ' (' + o.package_title + ')',
+    'Vendor: ' + o.vendor_name,
+  ].join('\n');
+}
+
+// Copies text. Returns false when the browser does not allow it.
+export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(message);
-    copied = true;
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    copied = false;
+    // Older phones and in-app browsers: copy through a hidden text box
+    try {
+      const box = document.createElement('textarea');
+      box.value = text;
+      box.setAttribute('readonly', '');
+      box.style.position = 'fixed';
+      box.style.opacity = '0';
+      document.body.appendChild(box);
+      box.select();
+      box.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      box.remove();
+      return ok;
+    } catch {
+      return false;
+    }
   }
-  window.open(ORDERS_GROUP_LINK, '_blank', 'noopener,noreferrer');
-  return copied;
 }
