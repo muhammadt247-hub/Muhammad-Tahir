@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Clock } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client';
 import { MARKETPLACE_ENABLED, formatPkr } from '@/lib/marketplace/shared';
 import { MoneySummary, PayoutTotals, StatusModeration, VendorScores, type MoneyRow } from '@/components/marketplace/AdminInsights';
 import { ModeratorManager } from '@/components/marketplace/ModeratorManager';
+import { OrderInquiries } from '@/components/marketplace/OrderInquiries';
 import { WaitingSignups } from '@/components/marketplace/WaitingSignups';
 import { NO_ACCESS, can, isStaff, loadStaffAccess, type StaffAccess } from '@/lib/marketplace/staff';
 
@@ -215,9 +216,10 @@ function AdminOrders() {
   const [filter, setFilter] = useState('attention');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const seenInquiries = useRef<Set<string> | null>(null); // to announce only inquiries that arrive while the page is open
   const [pendingVendors, setPendingVendors] = useState(0);
   const [vendorWarnings, setVendorWarnings] = useState(0);
-  const [view, setView] = useState<'orders' | 'vendors' | 'statuses' | 'moderators' | 'signups' | null>(null);
+  const [view, setView] = useState<'inquiries' | 'orders' | 'vendors' | 'statuses' | 'moderators' | 'signups' | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -228,7 +230,7 @@ function AdminOrders() {
       if (!isStaff(acc)) return;
       setView((v) =>
         v ??
-        (can(acc, 'orders_view') ? 'orders' : can(acc, 'vendors') || can(acc, 'insights') ? 'vendors' : can(acc, 'statuses') ? 'statuses' : can(acc, 'signups') ? 'signups' : acc.super ? 'moderators' : null)
+        (can(acc, 'orders_view') ? 'inquiries' : can(acc, 'vendors') || can(acc, 'insights') ? 'vendors' : can(acc, 'statuses') ? 'statuses' : can(acc, 'signups') ? 'signups' : acc.super ? 'moderators' : null)
       );
       if (can(acc, 'vendors')) {
         const pv = await supabase.from('mp_vendors').select('id', { count: 'exact', head: true }).eq('status', 'pending');
@@ -241,15 +243,33 @@ function AdminOrders() {
         return;
       }
       await supabase.rpc('mp_auto_complete_due');
+      const columns =
+        'id, order_no, product_name, package_title, vendor_name, price, customer_name, customer_whatsapp, customer_email, notes, package_description, package_warranty, package_duration_months, status, delivery_hours, confirm_hours, problem_reason, created_at, delivery_due_at, confirm_deadline_at, mp_order_private(vendor_price, commission, vendor_paid_at)';
       const { data, error: err } = await supabase
         .from('mp_orders')
-        .select(
-          'id, order_no, product_name, package_title, vendor_name, price, customer_name, customer_whatsapp, customer_email, notes, package_description, package_warranty, package_duration_months, status, delivery_hours, confirm_hours, problem_reason, created_at, delivery_due_at, confirm_deadline_at, mp_order_private(vendor_price, commission, vendor_paid_at)'
-        )
+        .select(columns)
         .order('created_at', { ascending: false })
         .limit(200);
       if (err) throw new Error(err.message);
-      setOrders((data ?? []) as unknown as OrderRow[]);
+      const list = (data ?? []) as unknown as OrderRow[];
+      // Requests waiting for a reply are always loaded, however old they are, so none is ever missed
+      const waiting = await supabase
+        .from('mp_orders')
+        .select(columns)
+        .in('status', ['requested', 'awaiting_payment'])
+        .order('created_at', { ascending: true })
+        .limit(1000);
+      if (waiting.error) throw new Error(waiting.error.message);
+      const have = new Set(list.map((o) => o.id));
+      for (const o of (waiting.data ?? []) as unknown as OrderRow[]) if (!have.has(o.id)) list.push(o);
+      setOrders(list);
+      const pendingNow = list.filter((o) => o.status === 'requested');
+      if (seenInquiries.current) {
+        const fresh = pendingNow.filter((o) => !seenInquiries.current?.has(o.id));
+        if (fresh.length > 0)
+          toast.warning(fresh.length === 1 ? 'New order inquiry: ' + fresh[0].order_no : fresh.length + ' new order inquiries', { duration: 15000 });
+      }
+      seenInquiries.current = new Set(pendingNow.map((o) => o.id));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load orders');
@@ -271,7 +291,7 @@ function AdminOrders() {
     return () => clearInterval(id);
   }, [load]);
 
-  const changeStatus = async (o: OrderRow, a: Action) => {
+  const changeStatus = async (o: { id: string; order_no: string }, a: Action) => {
     if (busyId) return;
     if (a.danger && !window.confirm(a.label + ' order ' + o.order_no + '? This cannot be undone.')) return;
     setBusyId(o.id);
@@ -327,6 +347,14 @@ function AdminOrders() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orders, tick]);
   const newCount = useMemo(() => orders.filter((o) => o.status === 'requested').length, [orders]);
+  // Also show the number of pending inquiries in the browser tab
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, '');
+    document.title = newCount > 0 ? '(' + newCount + ') ' + base : base;
+    return () => {
+      document.title = document.title.replace(/^\(\d+\) /, '');
+    };
+  }, [newCount]);
   const moneyRows: MoneyRow[] = useMemo(
     () =>
       orders.map((o) => {
@@ -397,6 +425,7 @@ function AdminOrders() {
 
       <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1 w-fit">
         {([
+          ['inquiries', 'New Order Inquiries', can(access, 'orders_view')],
           ['orders', 'Orders', can(access, 'orders_view')],
           ['vendors', 'Vendor scores', can(access, 'vendors') || can(access, 'insights')],
           ['statuses', 'Vendor statuses', can(access, 'statuses')],
@@ -413,10 +442,27 @@ function AdminOrders() {
             }
           >
             {label}
+            {key === 'inquiries' && newCount > 0 && (
+              <span className="ml-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold text-white">
+                {newCount}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
+      {view === 'inquiries' && can(access, 'orders_view') && (
+        <OrderInquiries
+          rows={orders}
+          canManage={canManageOrders}
+          busyId={busyId}
+          onAction={(row, a) => changeStatus(row, a)}
+          onOpenOrders={() => {
+            setView('orders');
+            setFilter('open');
+          }}
+        />
+      )}
       {view === 'vendors' && <VendorScores />}
       {view === 'statuses' && <StatusModeration />}
       {view === 'moderators' && access.super && <ModeratorManager />}
@@ -476,16 +522,13 @@ function AdminOrders() {
 
       {view === 'orders' && filter === 'payout' && showMoney && <PayoutTotals rows={moneyRows} />}
 
-      {view === 'orders' && newCount > 0 && (
+      {view !== 'inquiries' && can(access, 'orders_view') && newCount > 0 && (
         <button
           type="button"
-          onClick={() => {
-            setView('orders');
-            setFilter('open');
-          }}
+          onClick={() => setView('inquiries')}
           className="w-full rounded-xl bg-amber-500/15 px-4 py-3 text-left text-sm font-bold text-amber-700 dark:text-amber-300"
         >
-          You have {newCount} new {newCount === 1 ? 'order' : 'orders'} waiting. Tap to see them.
+          You have {newCount} new order {newCount === 1 ? 'inquiry' : 'inquiries'} waiting. Tap to see them.
         </button>
       )}
 

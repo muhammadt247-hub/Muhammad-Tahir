@@ -92,7 +92,8 @@ MARKETPLACE (page: marketplace, login needed)
   Pakistani rupees (Rs). Search tools; every matching offer from every vendor is shown, cheapest first.
 - Vendors tab (page: vendors): search vendors and sort by lowest or highest price, or by name.
 - How buying works: open a package and press Order, enter your name and WhatsApp number (you do not pay yet),
-  send the order on WhatsApp, we reply with payment details and you pay only OrbinexaCSV, never the vendor.
+  then join our WhatsApp group, copy the prepared order message and paste it there (My orders > Show order message
+  opens it again); we reply with payment details and you pay only OrbinexaCSV, never the vendor.
   After we confirm payment the vendor delivers to us, we check it, then it reaches you. You then have 6 hours to
   confirm or report a problem; problems are reviewed fairly. Track every step on My orders (page: my_orders).
 - Your name and WhatsApp number are not shown to vendors. Vendors are approved by the OrbinexaCSV team.
