@@ -1,6 +1,7 @@
-import type {NextConfig} from 'next';
+// Plain JavaScript on purpose: Hostinger wraps this file in its own config, and with a .ts file the Next 16 build fails there.
 
-const nextConfig: NextConfig = {
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
   // do not tell visitors which framework runs the site
   poweredByHeader: false,
@@ -90,4 +91,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+module.exports = nextConfig;
