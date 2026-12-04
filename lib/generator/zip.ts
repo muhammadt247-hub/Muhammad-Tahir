@@ -28,5 +28,5 @@ export async function downloadEmbeddedFilesZip(
     compressionOptions: { level: 6 },
   });
 
-  downloadBlob(zipBlob, `doctorx_embedded_${dateStr}.zip`);
+  downloadBlob(zipBlob, `orbinexacsv_embedded_${dateStr}.zip`);
 }
