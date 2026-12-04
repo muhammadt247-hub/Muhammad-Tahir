@@ -541,8 +541,14 @@ export async function runSimilarityPipeline(
       .map((id) => itemsWithFingerprints.find((it) => it.id === id))
       .filter(Boolean) as GeneratorItemState[];
 
+    // For Adobe Stock, keep a file Adobe accepts (JPG photo, vector or video) when the group has one:
+    // a PNG copy is bigger and used to win on file size, but Adobe does not accept PNG photos.
+    const acceptedItems =
+      settings.platform === 'adobe-stock' ? clusterItems.filter((it) => adobeAcceptsFile(it)) : clusterItems;
+    const candidates = acceptedItems.length > 0 ? acceptedItems : clusterItems;
+
     // Determine winner
-    let winner: GeneratorItemState = clusterItems[0];
+    let winner: GeneratorItemState = candidates[0];
     let winnerReason = '';
     let aiExplanation: string | undefined;
 
@@ -550,14 +556,14 @@ export async function runSimilarityPipeline(
     const sortedKey = [...itemIds].sort().join(':');
     if (aiClusterDecisions.has(sortedKey)) {
       const decision = aiClusterDecisions.get(sortedKey)!;
-      winner = clusterItems.find((it) => it.id === decision.winnerId) || clusterItems[0];
-      winnerReason = decision.reason;
+      winner = candidates.find((it) => it.id === decision.winnerId) || candidates[0];
+      winnerReason = winner.id === decision.winnerId ? decision.reason : 'Kept the JPG version: Adobe Stock does not accept PNG photos.';
       aiExplanation = decision.reason;
     } else {
       // Pick best by quality metrics:
       // Compare overallQualityScore (sharpness, exposure, noise, resolution, file size)
       let bestScore = -1;
-      for (const it of clusterItems) {
+      for (const it of candidates) {
         const q = it.fingerprint?.quality;
         const qScore = q?.overallQualityScore ?? 0;
         if (qScore > bestScore) {
@@ -676,4 +682,11 @@ export async function runSimilarityPipeline(
     libraryExcludedCount,
     totalExcludedCount,
   };
+}
+
+// Adobe Stock accepts photos and illustrations as JPG, plus vectors (AI, EPS, SVG) and videos (MP4, MOV)
+export function adobeAcceptsFile(it: Pick<GeneratorItemState, 'isVector' | 'isVideo'> & { fileData: { originalName: string; isVector?: boolean; isVideo?: boolean } }): boolean {
+  if (it.isVector || it.fileData.isVector) return true;
+  if (it.isVideo || it.fileData.isVideo) return /\.(mp4|mov)$/i.test(it.fileData.originalName);
+  return /\.jpe?g$/i.test(it.fileData.originalName);
 }
