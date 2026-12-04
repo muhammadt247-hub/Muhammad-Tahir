@@ -512,6 +512,29 @@ export function ResultCard({
         {/* Action Banners & Warnings */}
         {item.status !== 'working' && item.status !== 'failed' && (
           <div className="space-y-2.5">
+            {/* Measured file checks (focus, exposure, file type, video size) */}
+            {(item.techCheck?.warnings.length ?? 0) > 0 && !itemIsEffectivelyExcluded && (
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs space-y-1">
+                {item.techCheck!.warnings.map((w) => (
+                  <p key={w} className="flex items-start gap-1.5 font-semibold break-words">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{w}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {/* AI image with people: the most common rejection reason is a bad hand, face or eye */}
+            {item.aiPeopleCheck && !itemIsEffectivelyExcluded && (
+              <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span className="font-semibold break-words">
+                  AI image with people: check hands, fingers, faces, eyes and teeth at 100% zoom before you submit. Tick
+                  &quot;People and Property are fictional&quot; in Adobe&apos;s portal.
+                </span>
+              </div>
+            )}
+
             {/* Same picture as an image exported before under another name: Adobe treats resubmissions as spam */}
             {item.exportedLookalike && !itemIsEffectivelyExcluded && (
               <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs">
