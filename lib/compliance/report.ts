@@ -1,4 +1,5 @@
 import { GeneratorItemState } from '@/lib/generator/queue';
+import { calculateTitleSimilarity } from '@/lib/compliance/similarity';
 
 export interface ResolutionIssue {
   itemId: string;
@@ -91,20 +92,48 @@ export interface PreExportReport {
   };
   rowFileMatch: RowFileMatchReport;
 
+  // Measured file problems (focus, exposure, file type, video size)
+  technicalIssues: { itemId: string; filename: string; warnings: string[] }[];
+
+  // Title nearly the same as a title exported before
+  pastTitleIssues: { itemId: string; filename: string; title: string; pastFilename: string; pastTitle: string }[];
+
   // Same picture as an image exported before under another file name (warning)
   renamedExportIssues: { itemId: string; filename: string; exportedAs: string; exportedAt: string }[];
 
   canExportSafely: boolean;
 }
 
+// A new title this close to an exported one reads like a copy (stricter than the in-batch check, 0.65)
+export const PAST_TITLE_LIMIT = 0.8;
+
 /**
  * Builds a comprehensive pre-export compliance report for all items in the batch.
  */
 export function buildPreExportReport(
   items: GeneratorItemState[],
-  minSizeCheck: 'exclude' | 'warn' | 'off' = 'exclude'
+  minSizeCheck: 'exclude' | 'warn' | 'off' = 'exclude',
+  // titles exported before (from the export library), to warn about repeated titles across batches
+  pastExports: { filename: string; title?: string }[] = []
 ): PreExportReport {
   const doneItems = items.filter((i) => i.status === 'done');
+  const technicalIssues: PreExportReport['technicalIssues'] = doneItems
+    .filter((i) => !i.isExcluded && (i.techCheck?.warnings.length ?? 0) > 0)
+    .map((i) => ({ itemId: i.id, filename: i.fileData.originalName, warnings: i.techCheck!.warnings }));
+  const pastTitleIssues: PreExportReport['pastTitleIssues'] = [];
+  const pastWithTitles = pastExports.filter((p) => p.title && p.title.trim().length > 0);
+  if (pastWithTitles.length > 0) {
+    for (const i of doneItems) {
+      if (i.isExcluded || !i.title?.trim()) continue;
+      let best: { score: number; p: { filename: string; title?: string } } | null = null;
+      for (const p of pastWithTitles) {
+        if (p.filename.toLowerCase() === i.fileData.originalName.toLowerCase()) continue; // same file: handled as already exported
+        const score = calculateTitleSimilarity(i.title, p.title!);
+        if (score >= PAST_TITLE_LIMIT && (!best || score > best.score)) best = { score, p };
+      }
+      if (best) pastTitleIssues.push({ itemId: i.id, filename: i.fileData.originalName, title: i.title, pastFilename: best.p.filename, pastTitle: best.p.title! });
+    }
+  }
   const excludedItems = items.filter((i) => i.isExcluded).length;
   const activeItems = doneItems.filter((i) => !i.isExcluded);
 
@@ -388,6 +417,8 @@ export function buildPreExportReport(
     repetitiveFirstWords.length +
     (overusedKeywords.length > 0 ? 1 : 0) + // one warning for the whole list, not one per keyword
     renamedExportIssues.length +
+    technicalIssues.length +
+    pastTitleIssues.length +
     resolutionWarnings.length;
 
   // Safe to export if no hard blocked terms, no unexcluded resolution errors, and at least 1 valid export row
@@ -407,6 +438,8 @@ export function buildPreExportReport(
     visualFlagIssues,
     similarTitleIssues,
     renamedExportIssues,
+    technicalIssues,
+    pastTitleIssues,
     resolutionIssues,
     varietyIssues: {
       repetitiveFirstWords,

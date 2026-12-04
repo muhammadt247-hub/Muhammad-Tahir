@@ -3,6 +3,7 @@ import { ProcessedAssetFile } from './compress';
 import { AiProvider, GeneratorSavedSettings, SITE_AI_ENABLED, saveBatchItem } from './db';
 import { keyRotator } from './key-rotation';
 import { assetTypeOf } from './asset-type';
+import type { TechnicalCheck } from './technical-check';
 import { createClient as createBrowserSupabase } from '@/lib/supabase/client';
 import { ensureFreshLogin } from '@/lib/supabase/fresh-login';
 import { scanItemCompliance } from '@/lib/compliance/scan';
@@ -102,6 +103,10 @@ export interface GeneratorItemState {
   similarPairDetails?: PairwiseSimilarityScore[];
   // Looks the same as an image exported before under ANOTHER file name (warning only, still exportable)
   exportedLookalike?: { filename: string; exportedAt: string; similarity: number };
+  // Measured file checks (focus, exposure, file type, video size); warnings only
+  techCheck?: TechnicalCheck;
+  // AI image that shows people: remind to check hands, faces and eyes at full size
+  aiPeopleCheck?: boolean;
   aiReviewReason?: string;
 }
 
@@ -815,6 +820,7 @@ export class GeneratorQueue {
             item.keywords = resItem.keywords || [];
             item.category = typeof resItem.category === 'number' ? resItem.category : undefined;
             item.flags = resItem.flags;
+            item.aiPeopleCheck = Boolean(this.settings.isAiBatch && resItem.flags?.identifiablePerson);
             item.flagReasons = resItem.flagReasons;
             item.status = 'done';
             item.currentStage = undefined;

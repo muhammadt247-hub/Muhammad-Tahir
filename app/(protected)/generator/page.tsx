@@ -27,6 +27,7 @@ import {
   saveGeneratorSettings,
   getStoredApiKeys,
   saveLibraryEntries,
+  getLibraryEntries,
   clearLibraryStore,
   LibraryFingerprintEntry,
   getSavedBatchItems,
@@ -59,6 +60,7 @@ import { scanItemCompliance } from '@/lib/compliance/scan';
 import { calculateItemSeoScore } from '@/lib/generator/seo-score';
 import { keyRotator } from '@/lib/generator/key-rotation';
 import { assetTypeOf } from '@/lib/generator/asset-type';
+import { runTechnicalCheck } from '@/lib/generator/technical-check';
 import {
   runSimilarityPipeline,
   SimilarityProgress,
@@ -85,6 +87,16 @@ export default function GeneratorPage() {
   const [settings, setSettings] = useState<GeneratorSavedSettings>(DEFAULT_GENERATOR_SETTINGS);
   const { user: authUser, loading: authLoading } = useAuth();
   const [items, setItems] = useState<GeneratorItemState[]>([]);
+  // Titles exported before, to warn when a new title is nearly the same as an earlier one
+  const [pastExports, setPastExports] = useState<{ filename: string; title?: string }[]>([]);
+  const loadPastExports = useCallback(() => {
+    getLibraryEntries()
+      .then((list) => setPastExports(list.map((e) => ({ filename: e.filename, title: e.title }))))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    loadPastExports();
+  }, [loadPastExports]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isFixingAll, setIsFixingAll] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -662,6 +674,25 @@ export default function GeneratorPage() {
       setItems(finalItems);
       await saveAllBatchItems(finalItems);
 
+      // Measured file checks (focus at 100%, exposure, file type, video size), in the background, one file at a time
+      void (async () => {
+        for (const it of newItems) {
+          if (it.needsPreview || it.isConverting) continue;
+          const check = await runTechnicalCheck(it.fileData.file, it.fileData.originalName, {
+            isVideo: it.fileData.isVideo,
+            isVector: it.isVector || it.fileData.isVector,
+          });
+          setItems((prev) =>
+            prev.map((p) => {
+              if (p.id !== it.id) return p;
+              const next = { ...p, techCheck: check };
+              saveBatchItem(next);
+              return next;
+            })
+          );
+        }
+      })();
+
       const totalVectorCount = pairedBatchVectors + needPreviewBatchVectors + pairedExistingCount;
       if (totalVectorCount > 0) {
         const totalPaired = pairedBatchVectors + pairedExistingCount;
@@ -947,8 +978,8 @@ export default function GeneratorPage() {
   // Pre-export report computation
   const currentReport: PreExportReport = useMemo(() => {
     const activeMinSizeCheck = settings.minSizeCheck || (settings.platform === 'adobe-stock' ? 'exclude' : 'warn');
-    return buildPreExportReport(items, activeMinSizeCheck);
-  }, [items, settings.minSizeCheck, settings.platform]);
+    return buildPreExportReport(items, activeMinSizeCheck, pastExports);
+  }, [items, settings.minSizeCheck, settings.platform, pastExports]);
 
   // Execute CSV Export (respecting export inclusion options, never forcing fixing)
   const executeActualCsvExport = useCallback((options?: { includeSimilar: boolean; includeBlocked: boolean; includeOver45Mb: boolean }) => {
@@ -1060,11 +1091,12 @@ export default function GeneratorPage() {
           id: `lib-${Date.now()}-${it.id}`,
           filename: it.fileData.originalName,
           exportedAt: Date.now(),
+          title: it.title,
           thumbnail32: it.fingerprint!.thumbnail32,
           fingerprint: it.fingerprint!,
         }));
       if (libraryEntriesToSave.length > 0) {
-        saveLibraryEntries(libraryEntriesToSave);
+        saveLibraryEntries(libraryEntriesToSave).then(loadPastExports);
       }
     }
   }, [items, settings]);
@@ -1159,11 +1191,12 @@ export default function GeneratorPage() {
             id: `lib-${Date.now()}-${it.id}`,
             filename: it.fileData.originalName,
             exportedAt: Date.now(),
+            title: it.title,
             thumbnail32: it.fingerprint!.thumbnail32,
             fingerprint: it.fingerprint!,
           }));
         if (libraryEntriesToSave.length > 0) {
-          saveLibraryEntries(libraryEntriesToSave);
+          saveLibraryEntries(libraryEntriesToSave).then(loadPastExports);
         }
       }
     } catch (err) {

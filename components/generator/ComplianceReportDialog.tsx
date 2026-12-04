@@ -99,6 +99,8 @@ export function ComplianceReportDialog({
     visualFlagIssues,
     similarTitleIssues,
     renamedExportIssues,
+    technicalIssues,
+    pastTitleIssues,
     resolutionIssues,
     varietyIssues,
     rowFileMatch,
@@ -305,6 +307,23 @@ export function ComplianceReportDialog({
                 Warnings ({warningItemsCount}): these files can still be exported. Check them before you submit.
               </div>
               <ul className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
+                {technicalIssues.map((issue) => (
+                  <li key={'t' + issue.itemId} className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="font-semibold text-foreground truncate">{issue.filename}</p>
+                    {issue.warnings.map((w) => (
+                      <p key={w} className="text-[11px] text-muted-foreground">{w}</p>
+                    ))}
+                  </li>
+                ))}
+                {pastTitleIssues.map((issue) => (
+                  <li key={'p' + issue.itemId} className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="font-semibold text-foreground truncate">{issue.filename}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Title is nearly the same as one you exported before ({issue.pastFilename}: &quot;{issue.pastTitle}&quot;). Write a title that
+                      shows what is different in this file.
+                    </p>
+                  </li>
+                ))}
                 {renamedExportIssues.map((issue) => (
                   <li key={'e' + issue.itemId} className="p-2 rounded-lg bg-card border border-border/40">
                     <p className="font-semibold text-foreground truncate">{issue.filename}</p>

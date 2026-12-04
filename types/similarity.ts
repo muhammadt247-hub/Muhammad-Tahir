@@ -52,6 +52,8 @@ export interface LibraryFingerprintEntry {
   id: string;
   filename: string;
   exportedAt: number;
+  // title it was exported with (newer entries only), to spot repeated titles in later batches
+  title?: string;
   thumbnail32: number[];
   fingerprint: ImageFingerprint;
 }
