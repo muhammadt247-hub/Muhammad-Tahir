@@ -58,3 +58,17 @@ describe('Renamed copies of exported images', () => {
     expect(report.readyItems).toBe(1);
   });
 });
+
+describe('Best file in a group of duplicates (Adobe Stock)', () => {
+  it('only JPG photos, vectors and MP4/MOV videos count as accepted', async () => {
+    const { adobeAcceptsFile } = await import('@/lib/similarity/pipeline');
+    const f = (name: string, extra: Record<string, boolean> = {}) => ({ fileData: { originalName: name, ...extra } });
+    expect(adobeAcceptsFile(f('a.jpg'))).toBe(true);
+    expect(adobeAcceptsFile(f('a.JPEG'))).toBe(true);
+    expect(adobeAcceptsFile(f('a.png'))).toBe(false);
+    expect(adobeAcceptsFile(f('a.webp'))).toBe(false);
+    expect(adobeAcceptsFile(f('icon.svg', { isVector: true }))).toBe(true);
+    expect(adobeAcceptsFile(f('clip.mov', { isVideo: true }))).toBe(true);
+    expect(adobeAcceptsFile(f('clip.webm', { isVideo: true }))).toBe(false);
+  });
+});
