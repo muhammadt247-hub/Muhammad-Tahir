@@ -98,6 +98,7 @@ export function ComplianceReportDialog({
     ambiguousTermIssues,
     visualFlagIssues,
     similarTitleIssues,
+    renamedExportIssues,
     resolutionIssues,
     varietyIssues,
     rowFileMatch,
@@ -304,6 +305,14 @@ export function ComplianceReportDialog({
                 Warnings ({warningItemsCount}): these files can still be exported. Check them before you submit.
               </div>
               <ul className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
+                {renamedExportIssues.map((issue) => (
+                  <li key={'e' + issue.itemId} className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="font-semibold text-foreground truncate">{issue.filename}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Same picture as {issue.exportedAs}, exported on {issue.exportedAt}. Submitting it again can count as spam.
+                    </p>
+                  </li>
+                ))}
                 {visualFlagIssues.map((issue) => (
                   <li key={'v' + issue.itemId} className="p-2 rounded-lg bg-card border border-border/40">
                     <p className="font-semibold text-foreground truncate">{issue.filename}</p>

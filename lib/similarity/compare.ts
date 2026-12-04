@@ -193,3 +193,13 @@ export function compareFingerprints(
     isSimilar,
   };
 }
+
+// "Same picture, different file name": only a near-perfect match counts, so photos from the same shoot
+// (similar but different) are not mistaken for a renamed copy. A renamed copy of the same JPEG scores
+// pHash 1.0; different photos score far lower.
+export const RENAMED_COPY_MIN_TOTAL = 0.92;
+export const RENAMED_COPY_MIN_PHASH = 0.9;
+
+export function isRenamedCopy(score: Pick<PairwiseSimilarityScore, 'totalSimilarity' | 'pHashSim'>): boolean {
+  return score.totalSimilarity >= RENAMED_COPY_MIN_TOTAL && score.pHashSim >= RENAMED_COPY_MIN_PHASH;
+}

@@ -100,6 +100,8 @@ export interface GeneratorItemState {
   isKeptBest?: boolean;
   excludedReason?: string;
   similarPairDetails?: PairwiseSimilarityScore[];
+  // Looks the same as an image exported before under ANOTHER file name (warning only, still exportable)
+  exportedLookalike?: { filename: string; exportedAt: string; similarity: number };
   aiReviewReason?: string;
 }
 
