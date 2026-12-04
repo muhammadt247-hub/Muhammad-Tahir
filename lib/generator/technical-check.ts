@@ -18,7 +18,9 @@ const RASTER_NOT_JPEG = /\.(png|webp|gif)$/i;
 const VIDEO_OK = /\.(mp4|mov)$/i;
 
 // Sharpness below this (at 100% size, in the sharpest of 5 areas) means the whole picture is soft.
-// Tuned so that real photos with a sharp subject and a blurred background pass.
+// Measured December 2026 on real photos at 3000x2000: sharp photos 385 to 7152, the same photos with a
+// 2-pixel blur 3 to 27, flat illustrations with clean edges about 92. Smooth gradient backgrounds also score
+// low (about 3), so the warning says "unless it is meant to be smooth".
 export const SOFT_FOCUS_LIMIT = 40;
 
 // Variance of the Laplacian of a grayscale picture: high = crisp edges, low = blur
@@ -44,7 +46,7 @@ export function laplacianVariance(gray: ArrayLike<number>, width: number, height
 export function imageWarnings(m: { sharpness: number; meanBrightness: number; darkShare: number }): string[] {
   const out: string[] = [];
   if (m.sharpness < SOFT_FOCUS_LIMIT) {
-    out.push('Looks soft or out of focus at 100% size. Adobe rejects blurry images: check the focus at full size.');
+    out.push('Looks soft or out of focus at 100% size. Adobe rejects blurry images: check the focus at full size (fine if it is meant to be smooth, like a gradient background).');
   }
   if (m.meanBrightness < 35 && m.darkShare > 0.5) {
     out.push('Very dark image: much of it is almost black. Check the exposure, unless the dark look is on purpose.');
@@ -86,15 +88,15 @@ export function videoWarnings(width: number, height: number, durationSeconds: nu
 // SVG vector checks read straight from the file text
 export function svgWarnings(svgText: string): string[] {
   const out: string[] = [];
-  const images = (svgText.match(/<image/gi) || []).length;
-  const texts = (svgText.match(/<text/gi) || []).length;
+  const images = (svgText.match(/<image\b/gi) || []).length;
+  const texts = (svgText.match(/<text\b/gi) || []).length;
   if (images > 0) {
-    out.push();
+    out.push(`Contains ${images} embedded raster image(s) (photo or pixel graphic). A vector should be made of shapes only.`);
   }
   if (texts > 0) {
     out.push('Contains live text that needs fonts. Convert the text to outlines (shapes) before you upload.');
   }
-  if (!/<(path|rect|circle|ellipse|polygon|polyline|line)/i.test(svgText)) {
+  if (!/<(path|rect|circle|ellipse|polygon|polyline|line)\b/i.test(svgText)) {
     out.push('No vector shapes found in this SVG. Check that the file exported correctly.');
   }
   return out;
