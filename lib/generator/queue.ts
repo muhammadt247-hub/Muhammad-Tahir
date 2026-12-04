@@ -55,6 +55,8 @@ export interface GeneratorItemState {
   title: string;
   description: string;
   keywords: string[];
+  // Adobe Stock category number (1-21) chosen by the AI, written to the Adobe CSV
+  category?: number;
   prompt: string;
   errorMessage?: string;
   errorDetails?: string;
@@ -809,6 +811,7 @@ export class GeneratorQueue {
             item.title = resItem.title || '';
             item.description = resItem.description || '';
             item.keywords = resItem.keywords || [];
+            item.category = typeof resItem.category === 'number' ? resItem.category : undefined;
             item.flags = resItem.flags;
             item.flagReasons = resItem.flagReasons;
             item.status = 'done';

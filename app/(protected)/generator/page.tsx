@@ -992,6 +992,7 @@ export default function GeneratorPage() {
       title: i.title,
       description: i.description,
       keywords: i.keywords,
+      category: i.category,
       prompt: i.prompt,
       status: i.status,
     }));
@@ -1006,9 +1007,10 @@ export default function GeneratorPage() {
       // Check against the site's CSV rules first, so nothing is rejected without the user knowing why
       const check = checkMarketplaceExport(exportData, settings.platform);
       if (check.longFilenames.length > 0) {
-        toast.warning(
-          `${check.longFilenames.length} file name(s) are longer than ${ADOBE_MAX_FILENAME} characters, so Adobe Stock cannot match those CSV rows to your uploads. Rename the files shorter, upload them and export again. Example: ${check.longFilenames[0]}`,
-          { duration: 15000 }
+        // Adobe's guide says 30 characters, but Adobe usually still matches longer names, so this is only a tip
+        toast.info(
+          `Tip: Adobe's guide suggests file names of ${ADOBE_MAX_FILENAME} characters or fewer (${check.longFilenames.length} file(s) are longer). Adobe usually still matches them. If a file gets no title or keywords after the CSV upload, give it a shorter name and export again.`,
+          { duration: 10000 }
         );
       }
       if (check.duplicateFilenames.length > 0) {
