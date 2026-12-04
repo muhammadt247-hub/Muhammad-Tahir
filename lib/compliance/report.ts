@@ -271,11 +271,13 @@ export function buildPreExportReport(
     }
   }
 
+  // Accurate keywords may repeat across similar files (two dog photos both need "dog"), so only a large batch
+  // where most files share a keyword is worth a warning. Before, 3 files with 2 dogs gave 19 warnings.
   const overusedKeywords: VarietyOverusedKeyword[] = [];
-  if (totalWithKeywords >= 3) {
+  if (totalWithKeywords >= 10) {
     for (const [kw, count] of keywordCountMap.entries()) {
       const percentage = Math.round((count / totalWithKeywords) * 100);
-      if (percentage > 40) {
+      if (percentage > 60) {
         overusedKeywords.push({
           keyword: kw,
           count,
@@ -373,7 +375,7 @@ export function buildPreExportReport(
     visualFlagIssues.length +
     similarTitleIssues.length +
     repetitiveFirstWords.length +
-    overusedKeywords.length +
+    (overusedKeywords.length > 0 ? 1 : 0) + // one warning for the whole list, not one per keyword
     resolutionWarnings.length;
 
   // Safe to export if no hard blocked terms, no unexcluded resolution errors, and at least 1 valid export row

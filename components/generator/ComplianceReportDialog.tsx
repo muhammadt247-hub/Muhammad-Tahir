@@ -296,6 +296,65 @@ export function ComplianceReportDialog({
               </div>
             </div>
           )}
+
+          {/* Every warning, with its file and reason (before, only the number was shown) */}
+          {warningItemsCount > 0 && (
+            <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-2">
+              <div className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                Warnings ({warningItemsCount}): these files can still be exported. Check them before you submit.
+              </div>
+              <ul className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
+                {visualFlagIssues.map((issue) => (
+                  <li key={'v' + issue.itemId} className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="font-semibold text-foreground truncate">{issue.filename}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {[
+                        issue.flags.identifiablePerson && 'a recognizable person (needs a model release, or "fictional" for AI)',
+                        issue.flags.privateProperty && 'private property or artwork (may need a property release)',
+                        issue.flags.visibleLogoOrBrand && 'a logo or brand',
+                        issue.flags.visibleText && 'visible text',
+                        issue.flags.possibleEditorial && 'a possible news or editorial scene',
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || 'visual check'}
+                      {issue.reasons.length > 0 && ' (' + issue.reasons.join('; ') + ')'}
+                    </p>
+                  </li>
+                ))}
+                {ambiguousTermIssues.map((issue) => (
+                  <li key={'a' + issue.itemId} className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="font-semibold text-foreground truncate">{issue.filename}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Words that can be a brand name, check the meaning: {issue.terms.join(', ')}
+                    </p>
+                  </li>
+                ))}
+                {warnResolutionIssues.map((issue, idx) => (
+                  <li key={'r' + idx} className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="font-semibold text-foreground truncate">{issue.filename}</p>
+                    <p className="text-[11px] text-muted-foreground">{issue.message}</p>
+                  </li>
+                ))}
+                {varietyIssues.repetitiveFirstWords.map((issue) => (
+                  <li key={'f' + issue.word} className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="text-[11px] text-muted-foreground">
+                      {issue.message}: {issue.filenames.slice(0, 4).join(', ')}
+                      {issue.filenames.length > 4 ? '…' : ''}. Starting every title the same way looks repetitive.
+                    </p>
+                  </li>
+                ))}
+                {varietyIssues.overusedKeywords.length > 0 && (
+                  <li className="p-2 rounded-lg bg-card border border-border/40">
+                    <p className="text-[11px] text-muted-foreground">
+                      Most files share these keywords: {varietyIssues.overusedKeywords.slice(0, 12).map((k) => k.keyword).join(', ')}
+                      {varietyIssues.overusedKeywords.length > 12 ? '…' : ''}. Fine if they really fit each file; remove them
+                      where they do not.
+                    </p>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
         </div>
 
         {/* Checkboxes above Proceed to Export */}
