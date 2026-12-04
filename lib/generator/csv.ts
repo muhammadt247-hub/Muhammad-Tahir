@@ -7,6 +7,8 @@ export interface GeneratorResultExportItem {
   title?: string;
   description?: string;
   keywords?: string[];
+  // Adobe Stock category number 1-21
+  category?: number;
   prompt?: string;
   status: 'queued' | 'working' | 'done' | 'failed';
 }
@@ -53,6 +55,12 @@ export function titleForPlatform(title: string | undefined, platform: PlatformId
   return t.length > spec.maxTitleLength ? trimAtWordBoundary(t, spec.maxTitleLength) : t;
 }
 
+// Only a whole number from 1 to 21 is a valid Adobe category
+export function adobeCategory(value: unknown): string {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 21 ? String(n) : '';
+}
+
 function exportable(item: GeneratorResultExportItem): boolean {
   return item.status !== 'failed' && Boolean(item.title?.trim() || item.keywords?.length);
 }
@@ -80,8 +88,13 @@ function buildRows(items: GeneratorResultExportItem[], platform: PlatformId): st
     let values: string[];
     switch (platform) {
       case 'adobe-stock':
-        // Filename,Title,Keywords
-        values = [escapeCsvField(filename, quoteAll, delimiter), escapeCsvField(title, quoteAll, delimiter), escapeCsvField(keywordsStr, true, delimiter)];
+        // Filename,Title,Keywords,Category (empty Category: Adobe suggests one)
+        values = [
+          escapeCsvField(filename, quoteAll, delimiter),
+          escapeCsvField(title, quoteAll, delimiter),
+          escapeCsvField(keywordsStr, true, delimiter),
+          adobeCategory(item.category),
+        ];
         break;
       case 'freepik':
         // File name;Title;Keywords (every field quoted)

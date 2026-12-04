@@ -57,7 +57,8 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformConfig> = {
     id: 'adobe-stock',
     name: 'Adobe Stock',
     delimiter: ',',
-    columns: ['Filename', 'Title', 'Keywords'],
+    // Category is Adobe's optional column (number 1-21); left empty when unknown, then Adobe suggests one
+    columns: ['Filename', 'Title', 'Keywords', 'Category'],
     hasDescription: false,
     defaultTitleLength: 70,
     minTitleLength: 30,

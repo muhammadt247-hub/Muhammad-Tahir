@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ADOBE_MAX_ROWS,
+  adobeCategory,
   checkMarketplaceExport,
   cleanKeywordsForExport,
   generateMarketplaceCsv,
@@ -21,8 +22,16 @@ const item = (over: Partial<GeneratorResultExportItem> = {}): GeneratorResultExp
 describe('Adobe Stock CSV', () => {
   it('writes the exact header, UTF-8 BOM and Windows line endings', () => {
     const csv = generateMarketplaceCsv([item()], 'adobe-stock');
-    expect(csv.startsWith('﻿Filename,Title,Keywords\r\n')).toBe(true);
-    expect(csv).toBe('﻿Filename,Title,Keywords\r\nphoto1.jpg,Red apple on wooden table,"apple,fruit,red"');
+    expect(csv.startsWith('\uFEFFFilename,Title,Keywords,Category\r\n')).toBe(true);
+    expect(csv).toBe('\uFEFFFilename,Title,Keywords,Category\r\nphoto1.jpg,Red apple on wooden table,"apple,fruit,red",');
+  });
+
+  it('writes the Adobe category number, or leaves it empty when unknown or invalid', () => {
+    const csv = generateMarketplaceCsv([item({ category: 12 }), item({ originalName: 'b.jpg', category: 99 })], 'adobe-stock');
+    const rows = csv.split('\r\n');
+    expect(rows[1].endsWith('"apple,fruit,red",12')).toBe(true);
+    expect(rows[2].endsWith('"apple,fruit,red",')).toBe(true);
+    expect([adobeCategory(1), adobeCategory(21), adobeCategory(0), adobeCategory(22), adobeCategory(2.5), adobeCategory('7'), adobeCategory(undefined)]).toEqual(['1', '21', '', '', '', '7', '']);
   });
 
   it('removes commas from titles and keeps them at most 70 characters', () => {
@@ -68,7 +77,7 @@ describe('Adobe Stock CSV', () => {
     const rows = Array.from({ length: ADOBE_MAX_ROWS + 10 }, (_, i) => item({ originalName: `f${i}.jpg` }));
     const files = generateMarketplaceCsvFiles(rows, 'adobe-stock');
     expect(files).toHaveLength(2);
-    for (const f of files) expect(f.startsWith('﻿Filename,Title,Keywords\r\n')).toBe(true);
+    for (const f of files) expect(f.startsWith('\uFEFFFilename,Title,Keywords,Category\r\n')).toBe(true);
     expect(files[0].split('\r\n')).toHaveLength(ADOBE_MAX_ROWS + 1);
   });
 
@@ -87,12 +96,12 @@ describe('Adobe Stock CSV', () => {
 describe('Other sites', () => {
   it('Freepik uses semicolons and quotes every field', () => {
     const csv = generateMarketplaceCsv([item()], 'freepik');
-    expect(csv).toBe('﻿"File name";"Title";"Keywords"\r\n"photo1.jpg";"Red apple on wooden table";"apple,fruit,red"');
+    expect(csv).toBe('\uFEFF"File name";"Title";"Keywords"\r\n"photo1.jpg";"Red apple on wooden table";"apple,fruit,red"');
   });
 
   it('Shutterstock puts the title in Description and adds categories', () => {
     const csv = generateMarketplaceCsv([item()], 'shutterstock');
-    const [header, row] = csv.replace('﻿', '').split('\r\n');
+    const [header, row] = csv.replace('\uFEFF', '').split('\r\n');
     expect(header).toBe('Filename,Description,Keywords,Categories');
     expect(row.startsWith('photo1.jpg,Red apple on wooden table,"apple,fruit,red",')).toBe(true);
   });
@@ -103,6 +112,6 @@ describe('Other sites', () => {
   });
 
   it('prompt CSV quotes prompts', () => {
-    expect(generatePromptCsv([item({ prompt: 'a cat, sitting' })])).toBe('﻿Filename,Prompt\r\nphoto1.jpg,"a cat, sitting"');
+    expect(generatePromptCsv([item({ prompt: 'a cat, sitting' })])).toBe('\uFEFFFilename,Prompt\r\nphoto1.jpg,"a cat, sitting"');
   });
 });

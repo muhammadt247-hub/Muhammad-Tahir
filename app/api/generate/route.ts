@@ -76,6 +76,10 @@ function platformTitleMax(platform: string, requested: number): number {
   return requested;
 }
 
+// Adobe Stock's 21 categories with short hints (official "Choose content categories" page, December 2026)
+const ADOBE_CATEGORY_GUIDE =
+  '1 Animals (animals, insects, pets), 2 Buildings and Architecture (homes, interiors, offices), 3 Business (offices, business concepts, finance, money), 4 Drinks, 5 The Environment (nature, weather, climate, sustainability), 6 States of Mind (emotions, abstract concepts, mental health), 7 Food, 8 Graphic Resources (backgrounds, textures, patterns, icons, symbols), 9 Hobbies and Leisure, 10 Industry (work, manufacturing, construction, energy), 11 Landscapes (vistas, cities, scenic views), 12 Lifestyle (people at home, work and play, daily life), 13 People (portraits of individuals), 14 Plants and Flowers, 15 Culture and Religion, 16 Science (research, medical, laboratory), 17 Social Issues, 18 Sports (sports and fitness), 19 Technology (computers, phones, devices), 20 Transport, 21 Travel (tourism, destinations, landmarks)';
+
 // Keyword count the site accepts (Adobe 49, others 50), never below 5
 function platformKeywordMax(platform: string, requested: number): number {
   const spec = PLATFORM_SPECS[platform as PlatformId] ?? PLATFORM_SPECS['adobe-stock'];
@@ -101,7 +105,7 @@ function assetTypeRules(assetType: string): string {
 function platformRules(platform: string): string {
   if (platform === 'adobe-stock') {
     return `
-13. Adobe Stock: the first 10 keywords matter most for search, so put the main subject, action and setting first. The title is a short plain phrase without commas.`;
+13. Adobe Stock: the first 10 keywords matter most for search, so put the main subject, action and setting first. The title is a short plain phrase without commas. Also give "category": the number of the ONE Adobe Stock category that best fits the core subject, context and intent: ${ADOBE_CATEGORY_GUIDE}. Example: a vet examining a dog is 1 (Animals) or 16 (Science) only if the medical work is the focus; people painting their home is 12 (Lifestyle).`;
   }
   if (platform === 'shutterstock') {
     return `
@@ -125,6 +129,10 @@ const MetadataResponseSchema = {
           title: {
             type: 'string',
             description: 'Commercial microstock title, factual natural sentence under requested length.',
+          },
+          category: {
+            type: 'integer',
+            description: 'Adobe Stock category number from 1 to 21 that best fits the main subject.',
           },
           description: {
             type: 'string',
@@ -187,6 +195,8 @@ const ZodMetadataOutput = z.object({
       title: z.string().default(''),
       description: z.string().default(''),
       keywords: z.array(z.string()).default([]),
+      // Adobe Stock category 1-21; anything else is dropped (the column is then left empty and Adobe suggests one)
+      category: z.coerce.number().int().min(1).max(21).optional().catch(undefined),
       flags: z
         .object({
           identifiablePerson: z.boolean().default(false),
@@ -551,7 +561,7 @@ CRITICAL RULES:
           text:
             userPromptText +
             (mode === 'metadata' || mode === 'retitle'
-              ? '\n\nIMPORTANT: Return a JSON object with this exact structure: {"metadataSets": [{"title": "...", "description": "...", "keywords": ["..."], "flags": {"identifiablePerson": false, "privateProperty": false, "visibleLogoOrBrand": false, "visibleText": false, "visibleTextOrLogo": false, "possibleEditorial": false, "showsAiConcept": false}, "flagReasons": []}]}'
+              ? '\n\nIMPORTANT: Return a JSON object with this exact structure: {"metadataSets": [{"title": "...", "description": "...", "keywords": ["..."]' + (platform === 'adobe-stock' ? ', "category": 12' : '') + ', "flags": {"identifiablePerson": false, "privateProperty": false, "visibleLogoOrBrand": false, "visibleText": false, "visibleTextOrLogo": false, "possibleEditorial": false, "showsAiConcept": false}, "flagReasons": []}]}'
               : '\n\nIMPORTANT: Return a JSON object with this exact structure: {"prompts": [{"prompt": "..."}]}'),
         },
       ];
