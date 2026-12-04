@@ -8,6 +8,7 @@ import { CREDIT_COSTS, MAX_IMAGES_PER_REQUEST } from '@/config/credits';
 import { spendCredits, refundCredits, getBalance, InsufficientCreditsError } from '@/lib/credits';
 
 import { DEFAULT_GROK_MODEL } from '@/config/models';
+import { PLATFORM_SPECS, type PlatformId } from '@/config/platforms';
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -31,6 +32,8 @@ const GenerateRequestSchema = z.object({
   titleMaxLength: z.number().default(100),
   descriptionLength: z.number().default(150),
   keywordsMaxCount: z.number().default(45),
+  // What the file is: a still image (photo or illustration), a vector, or a frame from a video
+  assetType: z.enum(['image', 'vector', 'video']).optional().default('image'),
   hasAlphaChannel: z.array(z.boolean()).optional().default([]),
   keywordStyle: z.enum(['mixed', 'single', 'double']).optional().default('mixed'),
   backgroundMode: z.enum(['auto', 'white', 'transparent']).optional().default('auto'),
@@ -71,6 +74,27 @@ function platformTitleMax(platform: string, requested: number): number {
   if (platform === 'adobe-stock') return Math.min(70, requested);
   if (platform === 'freepik') return Math.min(100, requested);
   return requested;
+}
+
+// Keyword count the site accepts (Adobe 49, others 50), never below 5
+function platformKeywordMax(platform: string, requested: number): number {
+  const spec = PLATFORM_SPECS[platform as PlatformId] ?? PLATFORM_SPECS['adobe-stock'];
+  const n = Number.isFinite(requested) ? Math.round(requested) : spec.defaultKeywordsCount;
+  return Math.min(spec.maxKeywordsCount, Math.max(5, n));
+}
+
+// Different rules for photos/illustrations, vectors and videos (Adobe's content types)
+function assetTypeRules(assetType: string): string {
+  if (assetType === 'video') {
+    return `
+14. This is ONE FRAME from a stock VIDEO. Write metadata for the video: describe the subject and the action or movement that the scene shows (for example walking, pouring, flying, timelapse of clouds), the setting and the mood. Never call it a photo, picture or image. Do not use the words "footage", "clip" or "video" as the only description, and do not add camera brand, resolution or frame rate.`;
+  }
+  if (assetType === 'vector') {
+    return `
+14. This is a VECTOR graphic (EPS, SVG or AI file shown as a preview). Describe the design: subject, style (flat, line art, outline, isometric, hand drawn, gradient), layout (seamless pattern, icon set, single icon, background, frame) and use (web design, presentation, print). Do not call it a photo. Include "vector" and "illustration" as keywords only once each, and never list file types.`;
+  }
+  return `
+14. Decide whether this is a PHOTO (looks captured with a camera, real-world subjects) or an ILLUSTRATION (drawn, painted, 3D render or fantasy). Never call an illustration or a 3D render a photo, and never call a photo an illustration.`;
 }
 
 // Extra rules for the selected stock site, added to the AI instructions (kept short to keep requests fast)
@@ -310,7 +334,8 @@ export async function POST(req: NextRequest) {
       platform,
       titleMaxLength,
       descriptionLength,
-      keywordsMaxCount,
+      keywordsMaxCount: requestedKeywords,
+      assetType,
       hasAlphaChannel = [],
       keywordStyle,
       backgroundMode,
@@ -338,6 +363,8 @@ export async function POST(req: NextRequest) {
       avoidTitles = [],
       currentTitle,
     } = parsed.data;
+    // Never ask for more keywords than the selected site accepts (Adobe 49, others 50)
+    const keywordsMaxCount = platformKeywordMax(platform, requestedKeywords);
 
     // 4a. Count images on server from validated request body (reject < 1 or > MAX_IMAGES_PER_REQUEST)
     const imageCount = images.length;
@@ -446,7 +473,7 @@ export async function POST(req: NextRequest) {
 CRITICAL RULES:
 1. Describe ONLY what is directly visible in the image. Be concrete, commercial, and factual.
 2. Title: A descriptive, meaningful commercial stock title. The core generated text must be between ${targetMin} and ${targetMax} characters (total combined limit including prefix/suffix is ${maxTitle} characters). Utilize the character budget fully and naturally with specific visual details (subject, count, colors, composition, setting). Avoid unnecessarily short titles. Use only letters, numbers, spaces, hyphens, and apostrophes. No commas, colons, symbols, quotes, or emoji. Never repeat a word or concept. Never start with "A photo of" or "An image of".
-3. Keywords: Generate exactly ${keywordsMaxCount} distinct, relevant keywords. Prioritize the most important visual subjects first. Include relevant objects, materials, colors, clothing, activities, environments, industries, uses, and commercial concepts when genuinely supported by the image. Use a natural mixture of single words and descriptive 2–3 word phrases according to the selected keyword style. Avoid duplicate words, redundant phrases, irrelevant synonyms, and unsupported concepts. Never invent visual details or add unrelated generic filler. Treat the selected keyword count as the required output quantity, not just a maximum.
+3. Keywords: Give up to ${keywordsMaxCount} distinct, relevant keywords, ordered by importance: the first 10 must be the strongest (main subject, action, setting, key concept). Then add relevant objects, materials, colors, clothing, activities, environments, industries, uses, and commercial concepts or buyer search terms ONLY when the image genuinely supports them. Use a natural mixture of single words and descriptive 2–3 word phrases according to the selected keyword style. Avoid duplicate words, singular/plural repeats, redundant phrases, irrelevant synonyms, and unsupported concepts. Never invent subjects, objects, places, people or concepts. Relevance matters more than quantity: if fewer keywords honestly describe the image, give fewer instead of adding generic filler.
 4. FORBIDDEN: NEVER include brand names, trademarks, company names, camera gear, software names, real people names, or the word "stock".
 5. NEVER use these banned title words: "${negativeTitleWords || ''}".
 6. NEVER use these banned keywords: "${negativeKeywords || ''}".
@@ -463,7 +490,7 @@ CRITICAL RULES:
    - flagReasons: short specific reason for any positive flag (e.g. "Text visible on sign", "Logo on clothing").
 10. All text must be in English. No objectionable or offensive language.
 11. Output exactly one metadata set for each provided image in the exact same order.
-12. Never write "AI generated", "generative AI", AI tool names (Midjourney, Stable Diffusion, DALL-E) or file types (JPG, PNG, EPS, PSD) in titles or keywords. Never name artists, real people, fictional characters or copyrighted works.${platformRules(platform)}`;
+12. Never write "AI generated", "generative AI", AI tool names (Midjourney, Stable Diffusion, DALL-E) or file types (JPG, PNG, EPS, PSD) in titles or keywords. Never name artists, real people, fictional characters, copyrighted works or government agencies, and never describe the scene as a real news event or name a real event that is not clearly shown.${platformRules(platform)}${assetTypeRules(assetType)}`;
 
       const recentAvoid = avoidTitles.slice(-40);
       let avoidClause = '';

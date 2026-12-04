@@ -2,6 +2,7 @@ import { toast } from 'sonner';
 import { ProcessedAssetFile } from './compress';
 import { AiProvider, GeneratorSavedSettings, SITE_AI_ENABLED, saveBatchItem } from './db';
 import { keyRotator } from './key-rotation';
+import { assetTypeOf } from './asset-type';
 import { createClient as createBrowserSupabase } from '@/lib/supabase/client';
 import { ensureFreshLogin } from '@/lib/supabase/fresh-login';
 import { scanItemCompliance } from '@/lib/compliance/scan';
@@ -577,6 +578,7 @@ export class GeneratorQueue {
           body: JSON.stringify({
             mode: this.settings.mode,
             images: [item.fileData.aiDataUrl],
+            assetType: assetTypeOf(item.fileData),
             platform: this.settings.platform,
             titleMaxLength: this.settings.titleLength,
             descriptionLength: 150,

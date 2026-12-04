@@ -48,7 +48,8 @@ import {
   NEEDS_PREVIEW_MESSAGE,
 } from '@/lib/generator/vector-preview';
 import { rasterizeSvgToPng } from '@/lib/generator/svg-raster';
-import { generateMarketplaceCsv, generatePromptCsv, GeneratorResultExportItem } from '@/lib/generator/csv';
+import { checkMarketplaceExport, generateMarketplaceCsvFiles, generatePromptCsv, GeneratorResultExportItem, ADOBE_MAX_FILENAME } from '@/lib/generator/csv';
+import JSZip from 'jszip';
 import { embedJpegMetadata, embedPngMetadata, isMetadataEmbeddable } from '@/lib/generator/embed';
 import { downloadEmbeddedFilesZip, EmbeddedFileEntry } from '@/lib/generator/zip';
 import { downloadBlob } from '@/lib/csv';
@@ -57,6 +58,7 @@ import { buildPreExportReport, PreExportReport } from '@/lib/compliance/report';
 import { scanItemCompliance } from '@/lib/compliance/scan';
 import { calculateItemSeoScore } from '@/lib/generator/seo-score';
 import { keyRotator } from '@/lib/generator/key-rotation';
+import { assetTypeOf } from '@/lib/generator/asset-type';
 import {
   runSimilarityPipeline,
   SimilarityProgress,
@@ -1001,14 +1003,46 @@ export default function GeneratorPage() {
       downloadBlob(blob, `prompts_${dateStr}.csv`);
       toast.success(`Exported ${validItems.length} prompts to CSV`);
     } else {
-      const csvContent = generateMarketplaceCsv(exportData, settings.platform);
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const exportFilename =
-        settings.platform === 'adobe-stock'
-          ? 'orbinexacsv_adobe-stock_export.csv'
-          : `${settings.platform}_metadata_${dateStr}.csv`;
-      downloadBlob(blob, exportFilename);
-      toast.success(`Exported ${validItems.length} metadata rows for ${settings.platform}`);
+      // Check against the site's CSV rules first, so nothing is rejected without the user knowing why
+      const check = checkMarketplaceExport(exportData, settings.platform);
+      if (check.longFilenames.length > 0) {
+        toast.warning(
+          `${check.longFilenames.length} file name(s) are longer than ${ADOBE_MAX_FILENAME} characters, so Adobe Stock cannot match those CSV rows to your uploads. Rename the files shorter, upload them and export again. Example: ${check.longFilenames[0]}`,
+          { duration: 15000 }
+        );
+      }
+      if (check.duplicateFilenames.length > 0) {
+        toast.warning(
+          `${check.duplicateFilenames.length} repeated file name(s) were exported only once: ${check.duplicateFilenames.slice(0, 3).join(', ')}`,
+          { duration: 10000 }
+        );
+      }
+      if (check.adjustedTitles > 0) {
+        toast.info(
+          `${check.adjustedTitles} title(s) were adjusted for ${settings.platform === 'adobe-stock' ? 'Adobe Stock (no commas, max 70 characters)' : 'the site length limit'}.`
+        );
+      }
+      const files = generateMarketplaceCsvFiles(exportData, settings.platform);
+      const baseName =
+        settings.platform === 'adobe-stock' ? 'orbinexacsv_adobe-stock_export' : `${settings.platform}_metadata_${dateStr}`;
+      if (files.length === 1) {
+        downloadBlob(new Blob([files[0]], { type: 'text/csv;charset=utf-8;' }), baseName + '.csv');
+        toast.success(`Exported ${check.rows} metadata rows for ${settings.platform}`);
+      } else {
+        // Adobe allows 5,000 rows and 1 MB per CSV: several CSV files in one ZIP, uploaded one by one
+        const zip = new JSZip();
+        files.forEach((f, i) => zip.file(`${baseName}_part${i + 1}.csv`, f));
+        zip
+          .generateAsync({ type: 'blob' })
+          .then((blob) => {
+            downloadBlob(blob, baseName + '.zip');
+            toast.success(
+              `Exported ${check.rows} rows in ${files.length} CSV files (Adobe allows 5,000 rows and 1 MB per file). Upload each CSV separately.`,
+              { duration: 12000 }
+            );
+          })
+          .catch(() => toast.error('Could not create the ZIP file. Please try again.'));
+      }
     }
 
     validItems.forEach((it) => deleteSavedBatchItem(it.id));
@@ -1162,6 +1196,7 @@ export default function GeneratorPage() {
           body: JSON.stringify({
             mode: 'retitle',
             images: [target.fileData.aiDataUrl],
+            assetType: assetTypeOf(target.fileData),
             currentTitle: target.title,
             reason: `Remove blocked trademark / brand term: "${blockedTerm || 'blocked term'}"`,
             platform: settings.platform,
@@ -1256,6 +1291,7 @@ export default function GeneratorPage() {
             body: JSON.stringify({
               mode: 'retitle',
               images: [currentItem.fileData.aiDataUrl],
+              assetType: assetTypeOf(currentItem.fileData),
               currentTitle: currentItem.title,
               reason: 'Rewrite with a distinct opening and perspective to eliminate batch similarity',
               avoidTitles: avoidList,
@@ -1405,6 +1441,7 @@ export default function GeneratorPage() {
             body: JSON.stringify({
               mode: 'retitle',
               images: [item.fileData.aiDataUrl],
+              assetType: assetTypeOf(item.fileData),
               currentTitle: item.title,
               reason: 'Rewrite with a distinct opening and perspective to eliminate batch similarity',
               avoidTitles: avoidList,

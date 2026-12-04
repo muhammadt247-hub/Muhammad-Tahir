@@ -1,9 +1,6 @@
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
-import JSZip from 'jszip';
 import { Asset } from '@/types/asset';
-import { GeneratorItem } from '@/types/generator';
-import { PLATFORMS } from '@/config/platforms';
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -96,87 +93,4 @@ export function exportAssetsToJson(assets: Asset[], query: string = 'assets'): v
   const dateStr = new Date().toISOString().slice(0, 10);
   const safeQuery = (query || 'all').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
   downloadBlob(blob, `adobe-analytics_${safeQuery}_${dateStr}.json`);
-}
-
-export function buildPlatformCsvString(
-  platformId: 'adobe' | 'shutterstock' | 'freepik' | 'generic',
-  items: GeneratorItem[]
-): string {
-  const finished = items.filter((i) => i.status === 'done');
-  let data: Record<string, string>[] = [];
-
-  if (platformId === 'adobe') {
-    data = finished.map((item) => ({
-      'Filename': item.filename,
-      'Title': item.title,
-      'Keywords': item.keywords.join(', '),
-      'Category': item.category || '8', // default 8: Graphic Resources
-      'Releases': '',
-    }));
-  } else if (platformId === 'shutterstock') {
-    data = finished.map((item) => ({
-      'Filename': item.filename,
-      'Description': item.title,
-      'Keywords': item.keywords.join(', '),
-      'Categories': item.category || 'Backgrounds/Textures',
-      'Editorial': 'no',
-      'Mature content': 'no',
-      'Illustration': item.filename.toLowerCase().endsWith('.png') || item.filename.toLowerCase().endsWith('.svg') ? 'yes' : 'no',
-    }));
-  } else if (platformId === 'freepik') {
-    data = finished.map((item) => {
-      const row: Record<string, string> = {
-        'File name': item.filename,
-        'Title': item.title,
-        'Keywords': item.keywords.join(', '),
-      };
-      if (item.isAi) {
-        row['Prompt'] = item.prompt || item.title;
-        row['Model'] = item.model || 'Midjourney / Flux / Imagen';
-      }
-      return row;
-    });
-  } else {
-    data = finished.map((item) => ({
-      'Filename': item.filename,
-      'Title': item.title,
-      'Description': item.description,
-      'Keywords': item.keywords.join(', '),
-      'Category': item.category,
-      'Is_AI': item.isAi ? 'yes' : 'no',
-    }));
-  }
-
-  const csv = Papa.unparse(data, {
-    delimiter: PLATFORMS[platformId]?.delimiter || ',',
-  });
-
-  return '\uFEFF' + csv;
-}
-
-export async function exportGeneratorBatch(
-  platforms: ('adobe' | 'shutterstock' | 'freepik' | 'generic')[],
-  items: GeneratorItem[]
-): Promise<void> {
-  const dateStr = new Date().toISOString().slice(0, 10);
-
-  if (platforms.length === 1) {
-    const p = platforms[0];
-    const csvContent = buildPlatformCsvString(p, items);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const filename = p === 'adobe' ? 'doctorx_adobe-stock_export.csv' : `${p}_metadata_${dateStr}.csv`;
-    downloadBlob(blob, filename);
-    return;
-  }
-
-  // Multi-platform ZIP
-  const zip = new JSZip();
-  for (const p of platforms) {
-    const csvContent = buildPlatformCsvString(p, items);
-    const filename = p === 'adobe' ? 'doctorx_adobe-stock_export.csv' : `${p}_metadata_${dateStr}.csv`;
-    zip.file(filename, csvContent);
-  }
-
-  const content = await zip.generateAsync({ type: 'blob' });
-  downloadBlob(content, `doctorx_metadata_batch_${dateStr}.zip`);
 }
