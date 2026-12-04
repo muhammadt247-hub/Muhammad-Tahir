@@ -91,6 +91,9 @@ export interface PreExportReport {
   };
   rowFileMatch: RowFileMatchReport;
 
+  // Same picture as an image exported before under another file name (warning)
+  renamedExportIssues: { itemId: string; filename: string; exportedAs: string; exportedAt: string }[];
+
   canExportSafely: boolean;
 }
 
@@ -109,6 +112,14 @@ export function buildPreExportReport(
   const ambiguousTermIssues: PreExportReport['ambiguousTermIssues'] = [];
   const visualFlagIssues: PreExportReport['visualFlagIssues'] = [];
   const similarTitleIssues: PreExportReport['similarTitleIssues'] = [];
+  const renamedExportIssues: PreExportReport['renamedExportIssues'] = doneItems
+    .filter((i) => i.exportedLookalike && !i.isExcluded)
+    .map((i) => ({
+      itemId: i.id,
+      filename: i.fileData.originalName,
+      exportedAs: i.exportedLookalike!.filename,
+      exportedAt: i.exportedLookalike!.exportedAt,
+    }));
   const resolutionIssues: ResolutionIssue[] = [];
 
   // 1. Resolution & Dimension Checks
@@ -376,6 +387,7 @@ export function buildPreExportReport(
     similarTitleIssues.length +
     repetitiveFirstWords.length +
     (overusedKeywords.length > 0 ? 1 : 0) + // one warning for the whole list, not one per keyword
+    renamedExportIssues.length +
     resolutionWarnings.length;
 
   // Safe to export if no hard blocked terms, no unexcluded resolution errors, and at least 1 valid export row
@@ -394,6 +406,7 @@ export function buildPreExportReport(
     ambiguousTermIssues,
     visualFlagIssues,
     similarTitleIssues,
+    renamedExportIssues,
     resolutionIssues,
     varietyIssues: {
       repetitiveFirstWords,

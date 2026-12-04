@@ -512,6 +512,17 @@ export function ResultCard({
         {/* Action Banners & Warnings */}
         {item.status !== 'working' && item.status !== 'failed' && (
           <div className="space-y-2.5">
+            {/* Same picture as an image exported before under another name: Adobe treats resubmissions as spam */}
+            {item.exportedLookalike && !itemIsEffectivelyExcluded && (
+              <div className="flex items-start gap-1.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span className="font-semibold break-words">
+                  Looks like the same picture as {item.exportedLookalike.filename}, exported on {item.exportedLookalike.exportedAt}.
+                  Do not submit it again unless it is a different file. You can still export it.
+                </span>
+              </div>
+            )}
+
             {/* Exclusion Override / Keep Banner */}
             {itemIsEffectivelyExcluded && (
               <div className="flex flex-wrap items-center justify-between p-2.5 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs gap-2">

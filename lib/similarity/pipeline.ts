@@ -1,7 +1,7 @@
 import { GeneratorItemState } from '@/lib/generator/queue';
 import { GeneratorSavedSettings, getLibraryEntries } from '@/lib/generator/db';
 import { computeImageFingerprint } from './algorithms';
-import { compareFingerprints } from './compare';
+import { compareFingerprints, isRenamedCopy } from './compare';
 import {
   ImageFingerprint,
   PairwiseSimilarityScore,
@@ -244,6 +244,8 @@ export async function runSimilarityPipeline(
   const confirmedSimilarEdges: Array<[string, string, PairwiseSimilarityScore]> = [];
   const borderlineCandidatePairs: Array<[string, string, PairwiseSimilarityScore]> = [];
   const libraryMatches: Map<string, PairwiseSimilarityScore> = new Map();
+  // Same picture as an exported one, but under a different file name (renamed copy)
+  const renamedMatches: Map<string, PairwiseSimilarityScore> = new Map();
 
   let pairCounter = 0;
   const totalPairs = (total * (total - 1)) / 2 + total * libraryEntries.length;
@@ -293,6 +295,13 @@ export async function runSimilarityPipeline(
             });
         score.exportedAtDate = dateStr;
         libraryMatches.set(itemA.id, score);
+      } else if (!isSameFilename && isRenamedCopy(score)) {
+        // Before, only a match with the SAME file name counted, so a renamed copy slipped through
+        score.exportedAtDate = libEntry.exportedAt
+          ? new Date(libEntry.exportedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          : 'an earlier session';
+        const prev = renamedMatches.get(itemA.id);
+        if (!prev || score.totalSimilarity > prev.totalSimilarity) renamedMatches.set(itemA.id, score);
       }
     }
 
@@ -651,8 +660,18 @@ export async function runSimilarityPipeline(
     };
   });
 
+  // A renamed copy of an exported image stays exportable but gets a clear warning (unless already excluded)
+  const withRenamed = finalItems.map((item) => {
+    const m = renamedMatches.get(item.id);
+    const exportedLookalike =
+      m && !item.excludedReason?.startsWith('Already exported')
+        ? { filename: m.otherFilename, exportedAt: m.exportedAtDate || 'an earlier session', similarity: m.totalSimilarity }
+        : undefined;
+    return exportedLookalike || item.exportedLookalike ? { ...item, exportedLookalike } : item;
+  });
+
   return {
-    updatedItems: finalItems,
+    updatedItems: withRenamed,
     clusters: multiClusters,
     libraryExcludedCount,
     totalExcludedCount,
