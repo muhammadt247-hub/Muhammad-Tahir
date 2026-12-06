@@ -398,3 +398,61 @@ body {
   .robot-anim .rb-eyes, .robot-anim .rb-antenna, .robot-anim .rb-float, .robot-anim .rb-shadow,
   .robot-anim .rb-head, .robot-anim .rb-arm, .robot-hint { animation: none; }
 }
+
+/* ===== Desktop header menu that shrinks to icons (components/layout/RailNav.tsx) ===== */
+.rail-nav {
+  --w: var(--open-w, auto);
+  width: var(--w);
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--card) / 0.55);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: width 0.5s cubic-bezier(0.32, 1.16, 0.42, 1);
+}
+.rail-nav.is-rail { --w: var(--rail-w, auto); }
+.rail-item {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s;
+}
+.rail-label { display: inline-block; max-width: 170px; margin-left: 8px; overflow: hidden; }
+.rail-chevron { margin-left: 4px; }
+.rail-toggle { border: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.rail-toggle svg { transition: transform 0.5s cubic-bezier(0.32, 1.16, 0.42, 1); }
+.rail-nav.is-rail .rail-toggle svg { transform: rotate(180deg); }
+
+/* labels leave at once... */
+.rail-nav.is-rail .fade {
+  opacity: 0;
+  transform: translateX(-10px);
+  max-width: 0;
+  margin-left: 0;
+  transition: opacity 0.11s, max-width 0.4s cubic-bezier(0.32, 1.16, 0.42, 1), margin 0.4s;
+}
+/* ...and come back left to right */
+.rail-nav .fade {
+  transition:
+    opacity 0.3s calc(150ms + var(--i, 0) * 22ms),
+    transform 0.46s calc(150ms + var(--i, 0) * 22ms),
+    max-width 0.5s cubic-bezier(0.32, 1.16, 0.42, 1),
+    margin 0.5s;
+}
+/* while measuring, nothing animates, so the sizes are the final ones */
+.rail-nav.measuring, .rail-nav.measuring * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .rail-nav, .rail-nav .fade, .rail-toggle svg { transition: none !important; }
+}
