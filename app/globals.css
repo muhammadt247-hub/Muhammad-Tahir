@@ -456,3 +456,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .rail-nav, .rail-nav .fade, .rail-toggle svg { transition: none !important; }
 }
+
+/* Sliding highlight in the header menu: one orange layer cut to the item under it (RailNav.tsx) */
+.rail-nav { position: relative; }
+.rail-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: hsl(var(--primary));
+  box-shadow: 0 6px 16px hsl(var(--primary) / 0.25);
+  clip-path: inset(0 100% 0 0 round 999px);
+}
+.rail-nav .rail-item { position: relative; z-index: 1; }
+.rail-nav .rail-item.lit:not([data-keep-colour]) { color: hsl(var(--primary-foreground)); }
+/* until the sliding layer is placed (first moment after loading), the current item shows a plain orange background */
+.rail-nav:not(.pill-ready) .rail-item.is-current { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
