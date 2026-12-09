@@ -27,6 +27,7 @@ import {
   exportNote,
   outputName,
 } from "@/lib/bg-remover/compose";
+import { photoCutout, proLoaded, type Engine } from "@/lib/bg-remover/photo";
 
 const MAX_FILES = 500;
 
@@ -49,6 +50,7 @@ type Item = {
   originalUrl: string;
   status: Status;
   usedMode?: Used;
+  engine?: Engine; // which photo AI made it
   aiNote?: string; // what Smart mode decided, in words
   resultUrl?: string;
   resultBlob?: Blob;
@@ -612,6 +614,7 @@ export default function BackgroundRemoverPage() {
   const [inner, setInner] = useState(true);
   const [running, setRunning] = useState(false);
   const [modelLoading, setModelLoading] = useState(false);
+  const [modelProgress, setModelProgress] = useState<number | null>(null); // Pro model download, 0..100
   const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
   const [zipping, setZipping] = useState(false);
@@ -843,24 +846,34 @@ export default function BackgroundRemoverPage() {
           }
         }
 
-        if (used === "photo" && !modelReadyRef.current) setModelLoading(true);
+        if (used === "photo" && !modelReadyRef.current && !proLoaded()) setModelLoading(true);
         try {
           let blob: Blob;
+          let engine: Engine | undefined;
           if (used === "graphics") {
             blob = await removeWhite(item.file, tol, innerNow, bgc);
           } else {
-            const lib = await import("@imgly/background-removal");
-            const raw: Blob = await lib.removeBackground(item.file, {
-              output: { format: "image/png" },
-            });
+            // Pro AI on the graphics card when this browser can; otherwise the standard AI.
+            // Either way the edges are cleaned (no halo from the old background).
+            const res = await photoCutout(
+              item.file,
+              async () => {
+                const lib = await import("@imgly/background-removal");
+                return lib.removeBackground(item.file, { output: { format: "image/png" } });
+              },
+              (share) => setModelProgress(Math.round(share * 100))
+            );
             modelReadyRef.current = true;
-            blob = await cleanAlpha(raw);
+            setModelProgress(null);
+            engine = res.engine;
+            blob = res.cleaned ? res.blob : await cleanAlpha(res.blob);
           }
           setModelLoading(false);
           if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
           updateItem(item.id, {
             status: "done",
             usedMode: used,
+            engine,
             aiNote,
             resultBlob: blob,
             resultUrl: URL.createObjectURL(blob),
@@ -871,6 +884,7 @@ export default function BackgroundRemoverPage() {
           });
         } catch (err) {
           setModelLoading(false);
+          setModelProgress(null);
           let message = err instanceof Error ? err.message : "Could not process this image.";
           if (used === "photo" && !modelReadyRef.current) {
             message = "Model download failed. Check your internet, VPN or ad-block, then try again.";
@@ -1001,7 +1015,7 @@ export default function BackgroundRemoverPage() {
           {mode === "graphics" &&
             "Best for icons, logos and illustrations on one plain background color (white or any color). Instant, and the colors stay exactly the same."}
           {mode === "photo" &&
-            "Best for photos of people, products and animals. The first time it downloads a photo model, which can take a minute."}
+            "Best for photos of people, products and animals. Uses the Pro AI when your computer supports it, and cleans every edge so no old background color is left. The first time it downloads the model, which can take a minute."}
         </p>
         {mode !== "photo" && (
           <div className="flex flex-wrap items-center gap-3">
@@ -1148,7 +1162,11 @@ export default function BackgroundRemoverPage() {
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} />
           </div>
           {modelLoading && (
-            <p className="text-xs text-muted-foreground">Downloading the AI model, this can take a minute.</p>
+            <p className="text-xs text-muted-foreground">
+              {modelProgress !== null
+                ? `Downloading the Pro AI model (about 95 MB, only the first time): ${modelProgress}%`
+                : "Downloading the AI model, this can take a minute."}
+            </p>
           )}
           {outdated > 0 && !running && (
             <p className="text-xs text-muted-foreground">
@@ -1263,7 +1281,7 @@ export default function BackgroundRemoverPage() {
                   {item.status === "done" && (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Done
-                      {item.usedMode ? ` · ${item.usedMode === "graphics" ? "Graphics" : "Photo"}` : ""}
+                      {item.usedMode ? ` · ${item.usedMode === "graphics" ? "Graphics" : item.engine === "pro" ? "Photo · Pro AI" : "Photo"}` : ""}
                       {item.refined ? " · Refined" : ""}
                     </>
                   )}
