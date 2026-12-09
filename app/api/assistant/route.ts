@@ -240,6 +240,7 @@ function fallback(text: string, loggedIn: boolean, data: ReturnType<typeof pickD
   if (/background|remove bg|bg remover/.test(t)) actions.push('background_remover');
   if (/svg|vector/.test(t)) actions.push('vectorizer');
   if (/upscal|enlarge|bigger|resolution|megapixel|\bmp\b/.test(t)) actions.push('upscale_studio');
+  if (/season|holiday|calendar|event|christmas|ramadan|\beid\b|valentine|black friday|what to (create|make|upload)|trend/.test(t)) actions.push('seasonal_planner');
   if (/convert|resize|compress/.test(t)) actions.push('image_converter');
   if (/my order|track/.test(t)) actions.push('my_orders');
   if (/sell|become a vendor|apply/.test(t)) actions.push('vendor_page');

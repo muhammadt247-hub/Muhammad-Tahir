@@ -76,11 +76,12 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
   },
   {
     id: 'seasonal-calendar',
-    name: 'Seasonal Calendar',
-    description: 'Plan your uploads around seasons, holidays and events.',
+    name: 'Seasonal Opportunity Planner',
+    description: 'Know what to create for Adobe Stock and when to upload it: events by country, AI ideas and demand scores, updated daily.',
+    href: '/tools/seasonal-calendar',
     iconName: 'CalendarDays',
     tag: 'Plan',
-    badge: 'UPCOMING',
-    status: 'soon',
+    badge: 'NEW',
+    status: 'live',
   },
 ];
