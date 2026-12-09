@@ -95,7 +95,7 @@ TOOLS (page: tools)
   UK, Canada, Australia, Germany, France, Italy, Spain, Netherlands, Saudi Arabia and UAE, with countdowns, the best
   upload window, an AI estimate of sales potential (Very High / High / Medium / Low) and AI ideas per asset type,
   Adobe Stock categories, oversaturated and underserved topics, and rules to watch. Updated every day.
-- Coming later (not available yet): Prompt Engine, Adobe Stock Analytics.
+- Coming later (not available yet): Adobe Stock Analytics.
 
 MARKETPLACE (page: marketplace, login needed)
 - Buy AI tools and subscriptions (for example ChatGPT, Canva, CapCut) from approved vendors. Prices are in

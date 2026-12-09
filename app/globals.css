@@ -37,7 +37,8 @@
   --color-surface: hsl(var(--surface));
   --color-surface-foreground: hsl(var(--surface-foreground));
 
-  --font-serif: var(--font-playfair), 'Playfair Display', Georgia, serif;
+  /* the whole site uses Poppins, headings too (font-serif is kept as a name for older classes) */
+  --font-serif: var(--font-poppins), Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -125,7 +126,7 @@ html:not(.dark) body::before {
 .text-\[10px\] { font-size: 12px; line-height: 1.4; }
 .text-\[11px\] { font-size: 13px; line-height: 1.45; }
 
-/* Elegant serif page headings everywhere */
+/* Page headings: Poppins like the rest of the site */
 h1, h2 {
   font-family: var(--font-serif);
   letter-spacing: -0.01em;

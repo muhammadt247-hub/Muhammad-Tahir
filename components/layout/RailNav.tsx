@@ -7,7 +7,9 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, ChevronDown, ChevronLeft, LayoutGrid, ShoppingBag, Sparkles, Store, Wand2 } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronLeft, LayoutGrid, ShoppingBag, Sparkles, Store } from 'lucide-react';
+import { TOOLS_REGISTRY } from '@/config/tools';
+import { TOOL_ICONS } from '@/config/tool-icons';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -20,6 +22,11 @@ import {
 const RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 // the orange background is one sliding layer (.rail-pill), so items only change their text colour
 const IDLE = 'text-muted-foreground';
+
+// every live tool except the Generator (it has its own button)
+export const MENU_TOOLS = TOOLS_REGISTRY.filter(
+  (t): t is typeof t & { href: string } => t.status === 'live' && !!t.href && t.id !== 'generator'
+);
 
 export function RailNav({
   pathname,
@@ -201,7 +208,7 @@ export function RailNav({
     <nav
       ref={navRef}
       aria-label="Main menu"
-      className={cn('rail-nav hidden xl:flex ml-4', rail && 'is-rail')}
+      className={cn('rail-nav hidden xl:flex justify-self-center', rail && 'is-rail')}
       onMouseOver={onEnter}
       onFocus={onEnter}
       onMouseLeave={onLeave}
@@ -244,14 +251,32 @@ export function RailNav({
         <DropdownMenuContent
           align="start"
           sideOffset={8}
-          className="w-72 p-2 rounded-2xl shadow-xl border border-border/60 bg-card z-50 uppercase tracking-wider"
+          className="w-[23rem] max-w-[calc(100vw-2rem)] p-2 rounded-2xl shadow-xl border border-border/60 bg-card z-50 uppercase tracking-wider"
         >
-          <DropdownMenuItem asChild className="p-2.5 rounded-xl cursor-pointer focus:bg-accent transition-colors">
-            <Link href="/tools/background-remover" className="flex items-center gap-2.5 w-full text-xs font-semibold text-foreground">
-              <Wand2 className="h-4 w-4 text-primary" />
-              <span>Background Remover</span>
-            </Link>
-          </DropdownMenuItem>
+          {MENU_TOOLS.map((t) => {
+            const Icon = TOOL_ICONS[t.iconName] ?? LayoutGrid;
+            const here = pathname === t.href || pathname.startsWith(t.href + '/');
+            return (
+              <DropdownMenuItem key={t.id} asChild className="p-2.5 rounded-xl cursor-pointer focus:bg-accent transition-colors">
+                <Link
+                  href={t.href}
+                  aria-current={here ? 'page' : undefined}
+                  className={cn(
+                    'flex items-center justify-between gap-2 w-full text-xs font-semibold text-foreground',
+                    here && 'bg-primary/10 text-primary'
+                  )}
+                >
+                  <span className="flex items-center gap-2.5 whitespace-nowrap">
+                    <Icon className="h-4 w-4 text-primary" />
+                    <span>{t.name}</span>
+                  </span>
+                  {t.badge === 'NEW' && (
+                    <span className="shrink-0 text-[9px] bg-primary/15 text-primary px-1.5 py-0.5 rounded-md font-bold">New</span>
+                  )}
+                </Link>
+              </DropdownMenuItem>
+            );
+          })}
           <DropdownMenuItem
             disabled
             className="p-2.5 rounded-xl flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground"

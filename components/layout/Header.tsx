@@ -37,7 +37,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HelpDialog } from './HelpDialog';
-import { RailNav } from './RailNav';
+import { MENU_TOOLS, RailNav } from './RailNav';
+import { TOOL_ICONS } from '@/config/tool-icons';
 import { SettingsDialog } from './SettingsDialog';
 import { useAuth } from '@/components/AuthProvider';
 import { createClient } from '@/lib/supabase/client';
@@ -202,11 +203,17 @@ export function Header() {
         ref={mobileMenuRef}
         className="sticky top-0 z-40 w-full h-16 bg-background/70 backdrop-blur-xl border-b border-white/5 dark:border-white/5 px-4 sm:px-6 select-none overflow-visible uppercase [&_a]:tracking-wider [&_button]:uppercase [&_button]:tracking-wider [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap"
       >
-        <div className="flex h-full items-center justify-between gap-4">
+        {/* logged in, wide screens: logo left, actions right, menu centred in the space between (equal gaps on both sides) */}
+        <div
+          className={cn(
+            'flex h-full items-center justify-between gap-4',
+            isLoggedIn && 'xl:grid xl:grid-cols-[auto_minmax(0,1fr)_auto]'
+          )}
+        >
           {/* LEFT: Brand and logo */}
           <Link
             href={isLoggedIn ? '/generator' : '/'}
-            className={cn('flex items-center gap-3 group rounded-xl shrink-0', RING)}
+            className={cn('flex items-center gap-3 group rounded-xl shrink-0 justify-self-start', RING)}
             aria-label="OrbinexaCSV Home"
           >
             <div className="pop-10 shrink-0">
@@ -235,26 +242,26 @@ export function Header() {
           {/* DESKTOP NAVIGATION (logged in only): shrinks to icons on scroll or with its arrow button */}
           {isLoggedIn && <RailNav pathname={pathname} isVendor={isVendor} isGenerator={isGenerator} isTools={isTools} />}
 
-          {/* CENTER: Referral link */}
-          {isLoggedIn && (
-            <div className="hidden 2xl:flex flex-1 justify-center px-2">
-              <Link
-                href="/account"
-                className={cn(
-                  'inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold text-primary bg-primary/10 border border-primary/25 hover:bg-primary/20 transition-colors',
-                  RING
-                )}
-              >
-                <Gift className="h-3.5 w-3.5 shrink-0" />
-                <span>Invite friends, get 3000 credits</span>
-              </Link>
-            </div>
-          )}
-
           {/* RIGHT: Actions */}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center justify-self-end gap-2">
             {isLoggedIn ? (
               <>
+                {/* Referral link (very wide screens) */}
+                {isLoggedIn && (
+                  <div className="hidden 2xl:flex justify-center px-1">
+                    <Link
+                      href="/account"
+                      className={cn(
+                        'inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold text-primary bg-primary/10 border border-primary/25 hover:bg-primary/20 transition-colors',
+                        RING
+                      )}
+                    >
+                      <Gift className="h-3.5 w-3.5 shrink-0" />
+                      <span>Invite friends, get 3000 credits</span>
+                    </Link>
+                  </div>
+                )}
+
                 {SITE_CONFIG.CHROME_EXTENSION_URL && (
                   <a
                     href={SITE_CONFIG.CHROME_EXTENSION_URL}
@@ -507,29 +514,39 @@ export function Header() {
 
 {(
 <>
-              <Link
-                href="/tools/background-remover"
-                onClick={() => setMobileMenuOpen(false)}
-                className={cn(
-                  'flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors',
-                  pathname === '/tools/background-remover' ? ACTIVE : IDLE
-                )}
-              >
-                <Wand2 className="h-4 w-4" />
-                <span>Background Remover</span>
-              </Link>
-
-              <div
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold text-muted-foreground/60 cursor-not-allowed select-none"
-                aria-disabled="true"
-              >
-                <div className="flex items-center gap-2.5">
-                  <BarChart3 className="h-4 w-4" />
-                  <span>Adobe Analytics</span>
+              <p className="px-3.5 pt-2 pb-1 text-[10px] font-bold tracking-wider text-muted-foreground">Tools</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                {MENU_TOOLS.map((t) => {
+                  const Icon = TOOL_ICONS[t.iconName] ?? LayoutGrid;
+                  const here = pathname === t.href || pathname.startsWith(t.href + '/');
+                  return (
+                    <Link
+                      key={t.id}
+                      href={t.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={here ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors',
+                        here ? ACTIVE : IDLE
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{t.name}</span>
+                    </Link>
+                  );
+                })}
+                <div
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold text-muted-foreground/60 cursor-not-allowed select-none"
+                  aria-disabled="true"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <BarChart3 className="h-4 w-4" />
+                    <span>Adobe Analytics</span>
+                  </div>
+                  <span className="text-[9px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-md font-medium">
+                    Coming soon
+                  </span>
                 </div>
-                <span className="text-[9px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-md font-medium">
-                  Coming soon
-                </span>
               </div>
 </>
 )}
