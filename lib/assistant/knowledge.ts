@@ -9,6 +9,7 @@ export type RouteId =
   | 'image_converter'
   | 'vectorizer'
   | 'upscale_studio'
+  | 'seasonal_planner'
   | 'marketplace'
   | 'vendors'
   | 'my_orders'
@@ -28,6 +29,7 @@ export const ROUTES: Record<RouteId, { path: string; label: string; needsLogin: 
   image_converter: { path: '/tools/image-converter', label: 'Open Image Converter', needsLogin: true },
   vectorizer: { path: '/tools/vectorizer', label: 'Open Image to SVG', needsLogin: true },
   upscale_studio: { path: '/tools/upscale-studio', label: 'Open Upscale Studio', needsLogin: true },
+  seasonal_planner: { path: '/tools/seasonal-calendar', label: 'Open Seasonal Planner', needsLogin: true },
   marketplace: { path: '/marketplace', label: 'Open Marketplace', needsLogin: true },
   vendors: { path: '/marketplace?tab=vendors', label: 'See all vendors', needsLogin: true },
   my_orders: { path: '/marketplace/orders', label: 'My orders', needsLogin: true },
@@ -89,7 +91,11 @@ TOOLS (page: tools)
 - Image to SVG (page: vectorizer): turns raster images into SVG vectors.
 - Upscale Studio (page: upscale_studio): makes images 2x, 4x or 8x bigger with AI, free, in the browser (pictures
   are not uploaded). Shows if the result reaches the 4 MP stock minimum. Download as JPG or PNG, or all as ZIP.
-- Coming later (not available yet): Prompt Engine, Seasonal Calendar, Adobe Stock Analytics.
+- Seasonal Opportunity Planner (page: seasonal_planner): upcoming holidays, shopping days, seasons and events for the USA,
+  UK, Canada, Australia, Germany, France, Italy, Spain, Netherlands, Saudi Arabia and UAE, with countdowns, the best
+  upload window, an AI estimate of sales potential (Very High / High / Medium / Low) and AI ideas per asset type,
+  Adobe Stock categories, oversaturated and underserved topics, and rules to watch. Updated every day.
+- Coming later (not available yet): Prompt Engine, Adobe Stock Analytics.
 
 MARKETPLACE (page: marketplace, login needed)
 - Buy AI tools and subscriptions (for example ChatGPT, Canva, CapCut) from approved vendors. Prices are in
