@@ -48,11 +48,12 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
   {
     id: 'upscale-studio',
     name: 'Upscale Studio',
-    description: 'Make small images bigger and sharper with AI.',
+    description: 'Make small images 2x, 4x or 8x bigger and sharper with AI, free in your browser.',
+    href: '/tools/upscale-studio',
     iconName: 'Maximize2',
     tag: 'Enhance',
-    badge: 'UPCOMING',
-    status: 'soon',
+    badge: 'NEW',
+    status: 'live',
   },
   {
     id: 'svg-vectorizer',

@@ -8,6 +8,7 @@ export type RouteId =
   | 'background_remover'
   | 'image_converter'
   | 'vectorizer'
+  | 'upscale_studio'
   | 'marketplace'
   | 'vendors'
   | 'my_orders'
@@ -26,6 +27,7 @@ export const ROUTES: Record<RouteId, { path: string; label: string; needsLogin: 
   background_remover: { path: '/tools/background-remover', label: 'Open Background Remover', needsLogin: true },
   image_converter: { path: '/tools/image-converter', label: 'Open Image Converter', needsLogin: true },
   vectorizer: { path: '/tools/vectorizer', label: 'Open Image to SVG', needsLogin: true },
+  upscale_studio: { path: '/tools/upscale-studio', label: 'Open Upscale Studio', needsLogin: true },
   marketplace: { path: '/marketplace', label: 'Open Marketplace', needsLogin: true },
   vendors: { path: '/marketplace?tab=vendors', label: 'See all vendors', needsLogin: true },
   my_orders: { path: '/marketplace/orders', label: 'My orders', needsLogin: true },
@@ -85,7 +87,9 @@ TOOLS (page: tools)
   Smart (AI) mode costs 1 credit per image.
 - Image Converter (page: image_converter): convert, resize and compress images in the browser.
 - Image to SVG (page: vectorizer): turns raster images into SVG vectors.
-- Coming later (not available yet): Upscale Studio, Prompt Engine, Seasonal Calendar, Adobe Stock Analytics.
+- Upscale Studio (page: upscale_studio): makes images 2x, 4x or 8x bigger with AI, free, in the browser (pictures
+  are not uploaded). Shows if the result reaches the 4 MP stock minimum. Download as JPG or PNG, or all as ZIP.
+- Coming later (not available yet): Prompt Engine, Seasonal Calendar, Adobe Stock Analytics.
 
 MARKETPLACE (page: marketplace, login needed)
 - Buy AI tools and subscriptions (for example ChatGPT, Canva, CapCut) from approved vendors. Prices are in
