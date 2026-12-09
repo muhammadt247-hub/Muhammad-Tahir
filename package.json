@@ -28,6 +28,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "@tensorflow/tfjs": "~4.11.0",
+    "@tensorflow/tfjs-backend-wasm": "~4.11.0",
     "@upscalerjs/esrgan-medium": "^1.0.0",
     "autoprefixer": "^10.4.21",
     "class-variance-authority": "^0.7.1",

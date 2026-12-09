@@ -2,6 +2,7 @@
 
 // Upscale Studio engine: runs the free ESRGAN model (UpscalerJS, MIT) in the browser.
 // The model files are served from our own site (public/models/upscale), nothing is uploaded.
+import type { Tensor4D } from '@tensorflow/tfjs';
 import type { Scale } from './sizes';
 
 type UpscalerInstance = {
@@ -27,7 +28,106 @@ const cache = new Map<Pass, Promise<UpscalerInstance>>();
 // Size of the square pieces (in pixels of the input) for each pass
 const FIRST_PATCH: Record<Pass, number> = { 2: 128, 4: 64 };
 
+// ---- AI engines, fastest first ----
+// Some graphics cards cannot build the normal WebGL programs ("Failed to compile fragment
+// shader"). Then we try simpler graphics-card programs, then the processor, and remember the
+// one that works on this computer. (WebGPU was tested and left out: it hung instead of failing.)
+export type Engine = 'webgl' | 'webgl-safe' | 'wasm' | 'cpu';
+const ENGINES: Engine[] = ['webgl', 'webgl-safe', 'wasm', 'cpu'];
+const ENGINE_KEY = 'orbinexa-upscale-engine';
+let engineIndex: number | null = null;
+let engineReady: Promise<Engine> | null = null;
+
+export const ENGINE_LABEL: Record<Engine, string> = {
+  webgl: 'graphics card',
+  'webgl-safe': 'graphics card (safe mode)',
+  wasm: 'processor (safe mode, slower)',
+  cpu: 'processor (basic mode, slowest)',
+};
+
+function startIndex(): number {
+  if (engineIndex !== null) return engineIndex;
+  let saved = -1;
+  try {
+    saved = ENGINES.indexOf(localStorage.getItem(ENGINE_KEY) as Engine);
+  } catch {
+    // private mode: start from the fastest
+  }
+  engineIndex = Math.max(0, saved);
+  return engineIndex;
+}
+
+async function setupEngine(): Promise<Engine> {
+  const tf = await import('@tensorflow/tfjs');
+  for (let i = startIndex(); i < ENGINES.length; i++) {
+    const name = ENGINES[i];
+    try {
+      const backend = name === 'webgl-safe' ? 'webgl' : name;
+      if (backend === 'webgl') {
+        // safe mode: plain, unpacked programs that older drivers can build
+        const safe = name === 'webgl-safe';
+        tf.env().set('WEBGL_PACK', !safe);
+        tf.env().set('WEBGL_CONV_IM2COL', !safe);
+        tf.env().set('WEBGL_USE_SHAPES_UNIFORMS', safe);
+      }
+      if (name === 'wasm') {
+        const wasm = await import('@tensorflow/tfjs-backend-wasm');
+        wasm.setWasmPaths('/models/tfjs-wasm/'); // our own copy of the engine files
+      }
+      if (tf.getBackend() !== backend && !(await tf.setBackend(backend))) throw new Error(`${name} not available`);
+      await tf.ready();
+      // a tiny test, so a broken engine is found before the real work
+      const t = tf.tidy(() =>
+        tf.conv2d(tf.ones([1, 8, 8, 3]) as Tensor4D, tf.ones([3, 3, 3, 4]) as Tensor4D, 1, 'same').sum(),
+      );
+      await t.data();
+      t.dispose();
+      if (i !== engineIndex) {
+        // a faster engine did not work here: remember this one for next time
+        try {
+          localStorage.setItem(ENGINE_KEY, name);
+        } catch {
+          // not saved, fine
+        }
+      }
+      engineIndex = i;
+      return name;
+    } catch {
+      // try the next engine
+    }
+  }
+  throw new Error('This browser cannot run the AI. Please try the latest Chrome or Edge.');
+}
+
+function getEngine(): Promise<Engine> {
+  if (!engineReady) {
+    engineReady = setupEngine();
+    engineReady.catch(() => {
+      engineReady = null;
+    });
+  }
+  return engineReady;
+}
+
+// The current engine failed during real work: drop it and use the next one from now on
+async function nextEngine(): Promise<boolean> {
+  const i = startIndex();
+  if (i >= ENGINES.length - 1) return false;
+  const old = [...cache.values()];
+  cache.clear();
+  await Promise.all(old.map((p) => p.then((u) => u.dispose()).catch(() => undefined)));
+  engineIndex = i + 1;
+  engineReady = null;
+  try {
+    localStorage.setItem(ENGINE_KEY, ENGINES[engineIndex]);
+  } catch {
+    // not saved, fine
+  }
+  return true;
+}
+
 async function getUpscaler(pass: Pass): Promise<UpscalerInstance> {
+  await getEngine();
   let p = cache.get(pass);
   if (!p) {
     p = (async () => {
@@ -46,33 +146,97 @@ async function getUpscaler(pass: Pass): Promise<UpscalerInstance> {
   return p;
 }
 
-// One AI pass. The picture is done in small square pieces; if the graphics card runs out
-// of room, we try again with pieces half as big.
+// Give the page a moment to breathe (draw progress, react to Stop). A message is used
+// instead of a timer or a screen refresh, because hidden tabs slow those right down.
+function breathe(): Promise<void> {
+  return new Promise((resolve) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => resolve();
+    ch.port2.postMessage(0);
+  });
+}
+
+// Overlap around each tile, so no seams show where tiles meet
+const TILE_OVERLAP = 12;
+
+// One AI pass. We cut the picture into tiles and enlarge them one by one, breathing in
+// between, so the page never freezes. If the graphics card runs out of room we use smaller
+// pieces; if the engine itself breaks, we move to the next engine and start the pass again.
 async function aiPass(
-  input: HTMLCanvasElement | HTMLImageElement,
+  input: HTMLCanvasElement,
   pass: Pass,
   signal: AbortSignal,
   onProgress: (p: number) => void,
-): Promise<HTMLImageElement> {
-  const upscaler = await getUpscaler(pass);
-  if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+  onEngine: (e: Engine) => void,
+): Promise<HTMLCanvasElement> {
+  const w = input.width;
+  const h = input.height;
   let patch = FIRST_PATCH[pass];
   for (;;) {
+    if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    const upscaler = await getUpscaler(pass);
+    onEngine(await getEngine());
     try {
-      const dataUrl = await upscaler.upscale(input, {
-        output: 'base64',
-        patchSize: patch,
-        padding: Math.max(4, patch / 8), // overlap between pieces, so no seams show
-        awaitNextFrame: true, // keeps the page responsive
-        progress: (rate) => onProgress(rate),
-        signal,
-      });
-      return await loadImage(dataUrl);
+      const out = document.createElement('canvas');
+      out.width = w * pass;
+      out.height = h * pass;
+      const octx = out.getContext('2d');
+      if (!octx) throw new Error('Your browser could not make the big image.');
+      const tile = patch * 2;
+      const cols = Math.ceil(w / tile);
+      const rows = Math.ceil(h / tile);
+      const piece = document.createElement('canvas');
+      const pctx = piece.getContext('2d');
+      if (!pctx) throw new Error('Your browser could not prepare the image.');
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+          // the tile itself, and the slightly bigger area we give the AI around it
+          const x0 = c * tile;
+          const y0 = r * tile;
+          const x1 = Math.min(w, x0 + tile);
+          const y1 = Math.min(h, y0 + tile);
+          const cx0 = Math.max(0, x0 - TILE_OVERLAP);
+          const cy0 = Math.max(0, y0 - TILE_OVERLAP);
+          const cx1 = Math.min(w, x1 + TILE_OVERLAP);
+          const cy1 = Math.min(h, y1 + TILE_OVERLAP);
+          piece.width = cx1 - cx0;
+          piece.height = cy1 - cy0;
+          pctx.drawImage(input, cx0, cy0, piece.width, piece.height, 0, 0, piece.width, piece.height);
+          const done = r * cols + c;
+          const dataUrl = await upscaler.upscale(piece, {
+            output: 'base64',
+            patchSize: patch,
+            padding: Math.max(4, patch / 8),
+            awaitNextFrame: false, // we breathe ourselves, below
+            progress: (rate) => onProgress((done + rate) / (rows * cols)),
+            signal,
+          });
+          const big = await loadImage(dataUrl);
+          // keep only the tile itself, without the overlap
+          octx.drawImage(
+            big,
+            (x0 - cx0) * pass, (y0 - cy0) * pass, (x1 - x0) * pass, (y1 - y0) * pass,
+            x0 * pass, y0 * pass, (x1 - x0) * pass, (y1 - y0) * pass,
+          );
+          onProgress((done + 1) / (rows * cols));
+          await breathe();
+        }
+      }
+      return out;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (signal.aborted || patch <= 16 || !/texture|memory|webgl|allocate/i.test(msg)) throw e;
-      patch = patch / 2;
+      if (signal.aborted || (e instanceof Error && e.name === 'AbortError')) throw e;
+      const msg = e instanceof Error ? e.message : String(e);
       onProgress(0);
+      if (patch > 16 && /texture size|greater than|out of memory|allocate/i.test(msg)) {
+        patch = patch / 2;
+        continue;
+      }
+      if (await nextEngine()) {
+        patch = FIRST_PATCH[pass];
+        continue;
+      }
+      throw e;
     }
   }
 }
@@ -106,7 +270,13 @@ export type UpscaleResult = { blob: Blob; url: string; w: number; h: number };
 export async function upscaleImage(
   img: HTMLImageElement,
   scale: Scale,
-  opts: { keepAlpha: boolean; signal: AbortSignal; onStage: (s: 'model' | 'working' | 'finishing') => void; onProgress: (p: number) => void },
+  opts: {
+    keepAlpha: boolean;
+    signal: AbortSignal;
+    onStage: (s: 'model' | 'working' | 'finishing') => void;
+    onProgress: (p: number) => void;
+    onEngine?: (e: Engine) => void;
+  },
 ): Promise<UpscaleResult> {
   // The AI reads colour only. See-through pixels are painted white first, so edges stay clean.
   const w = img.naturalWidth;
@@ -121,14 +291,20 @@ export async function upscaleImage(
   ictx.drawImage(img, 0, 0);
 
   const passes: Pass[] = scale === 8 ? [4, 2] : [scale];
-  let current: HTMLCanvasElement | HTMLImageElement = input;
+  let current: HTMLCanvasElement = input;
   for (let i = 0; i < passes.length; i++) {
     opts.onStage('model');
     await getUpscaler(passes[i]);
     opts.onStage('working');
-    current = await aiPass(current, passes[i], opts.signal, (p) => opts.onProgress((i + p) / passes.length));
+    current = await aiPass(
+      current,
+      passes[i],
+      opts.signal,
+      (p) => opts.onProgress((i + p) / passes.length),
+      (e) => opts.onEngine?.(e),
+    );
   }
-  const big = current as HTMLImageElement;
+  const big = current;
 
   opts.onStage('finishing');
   const W = w * scale;
