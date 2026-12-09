@@ -7,17 +7,10 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, ChevronDown, ChevronLeft, LayoutGrid, ShoppingBag, Sparkles, Store } from 'lucide-react';
+import { ChevronLeft, LayoutGrid, ShoppingBag, Sparkles, Store } from 'lucide-react';
 import { TOOLS_REGISTRY } from '@/config/tools';
 import { TOOL_ICONS } from '@/config/tool-icons';
 import { cn } from '@/lib/utils';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 
 const RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 // the orange background is one sliding layer (.rail-pill), so items only change their text colour
@@ -45,25 +38,49 @@ export function RailNav({
   const pinned = useRef<boolean | null>(null);
   const marketplace = process.env.NEXT_PUBLIC_MARKETPLACE_ENABLED === 'true';
 
+  // How much fits next to the logo and the buttons:
+  // 'full' = every name, 'compact' = every name but the coffee button shows only its cup,
+  // 'icons' = icons only (names show on hover), for screens that are too narrow
+  const [fit, setFit] = useState<'full' | 'compact' | 'icons'>('full');
+
   // Measure the real open and small widths, so the springy width change ends exactly at the content
   const measure = useCallback(() => {
     const nav = navRef.current;
     if (!nav) return;
     const wasRail = nav.classList.contains('is-rail');
+    const wasCompact = nav.classList.contains('is-compact');
+    const wasForced = nav.classList.contains('is-forced');
     nav.classList.add('measuring');
     nav.style.width = 'max-content';
     nav.style.maxWidth = 'none';
-    nav.classList.remove('is-rail');
+    nav.classList.remove('is-rail', 'is-compact', 'is-forced');
     const open = Math.ceil(nav.getBoundingClientRect().width);
+    nav.classList.add('is-compact');
+    const compact = Math.ceil(nav.getBoundingClientRect().width);
+    nav.classList.remove('is-compact');
+    // free space = the middle column of the header (between the logo and the buttons)
+    const parent = nav.parentElement;
+    const before = nav.previousElementSibling as HTMLElement | null;
+    const after = nav.nextElementSibling as HTMLElement | null;
+    let level: 'full' | 'compact' | 'icons' = 'full';
+    if (parent && before && after) {
+      const gap = parseFloat(getComputedStyle(parent).columnGap) || 0;
+      const free = parent.getBoundingClientRect().width - before.getBoundingClientRect().width - after.getBoundingClientRect().width - gap * 2;
+      level = open <= free ? 'full' : compact <= free ? 'compact' : 'icons';
+    }
     nav.classList.add('is-rail');
+    if (level === 'icons') nav.classList.add('is-forced');
     const small = Math.ceil(nav.getBoundingClientRect().width);
     nav.style.width = '';
     nav.style.maxWidth = '';
     nav.classList.toggle('is-rail', wasRail);
-    nav.style.setProperty('--open-w', open + 'px');
+    nav.classList.toggle('is-compact', wasCompact);
+    nav.classList.toggle('is-forced', wasForced);
+    nav.style.setProperty('--open-w', (level === 'compact' ? compact : open) + 'px');
     nav.style.setProperty('--rail-w', small + 'px');
     void nav.offsetWidth;
     nav.classList.remove('measuring');
+    setFit(level);
   }, []);
 
   useLayoutEffect(() => {
@@ -173,7 +190,7 @@ export function RailNav({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [rail, slideTo, current]);
+  }, [rail, fit, slideTo, current]);
 
   const onEnter = (e: React.SyntheticEvent<HTMLElement>) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>('.rail-item');
@@ -197,8 +214,8 @@ export function RailNav({
 
   // each label gets its turn (--i), so they come back left to right
   let i = 0;
-  const label = (text: string) => (
-    <span className="rail-label fade" style={{ '--i': i++ } as React.CSSProperties}>
+  const label = (text: string, optional = false) => (
+    <span className={cn('rail-label fade', optional && 'rail-optional')} style={{ '--i': i++ } as React.CSSProperties}>
       {text}
     </span>
   );
@@ -208,7 +225,7 @@ export function RailNav({
     <nav
       ref={navRef}
       aria-label="Main menu"
-      className={cn('rail-nav hidden xl:flex justify-self-center', rail && 'is-rail')}
+      className={cn('rail-nav hidden xl:flex justify-self-center', (rail || fit === 'icons') && 'is-rail', fit === 'compact' && 'is-compact', fit === 'icons' && 'is-forced')}
       onMouseOver={onEnter}
       onFocus={onEnter}
       onMouseLeave={onLeave}
@@ -218,7 +235,7 @@ export function RailNav({
     >
       <span ref={pillRef} className="rail-pill" aria-hidden="true" />
       <Link href="/generator" title="Generator" className={item(isGenerator)} aria-current={isGenerator ? 'page' : undefined}>
-        <Sparkles className="h-[18px] w-[18px] shrink-0" />
+        <Sparkles className="rail-ico h-[18px] w-[18px] shrink-0" />
         {label('Generator')}
       </Link>
 
@@ -228,74 +245,40 @@ export function RailNav({
           title="Marketplace"
           className={item(pathname.startsWith('/marketplace') && !pathname.startsWith('/marketplace/vendor'))}
         >
-          <ShoppingBag className="h-[18px] w-[18px] shrink-0" />
+          <ShoppingBag className="rail-ico h-[18px] w-[18px] shrink-0" />
           {label('Marketplace')}
         </Link>
       )}
 
       {isVendor && (
         <Link href="/marketplace/vendor" title="My vendor page" className={item(pathname.startsWith('/marketplace/vendor'))}>
-          <Store className="h-[18px] w-[18px] shrink-0" />
+          <Store className="rail-ico h-[18px] w-[18px] shrink-0" />
           {label('My vendor page')}
         </Link>
       )}
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" title="All Tools" className={item(isTools)}>
-            <LayoutGrid className="h-[18px] w-[18px] shrink-0" />
-            {label('All Tools')}
-            <ChevronDown className="rail-chevron fade h-3.5 w-3.5 shrink-0" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          sideOffset={8}
-          className="w-[23rem] max-w-[calc(100vw-2rem)] p-2 rounded-2xl shadow-xl border border-border/60 bg-card z-50 uppercase tracking-wider"
-        >
-          {MENU_TOOLS.map((t) => {
-            const Icon = TOOL_ICONS[t.iconName] ?? LayoutGrid;
-            const here = pathname === t.href || pathname.startsWith(t.href + '/');
-            return (
-              <DropdownMenuItem key={t.id} asChild className="p-2.5 rounded-xl cursor-pointer focus:bg-accent transition-colors">
-                <Link
-                  href={t.href}
-                  aria-current={here ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center justify-between gap-2 w-full text-xs font-semibold text-foreground',
-                    here && 'bg-primary/10 text-primary'
-                  )}
-                >
-                  <span className="flex items-center gap-2.5 whitespace-nowrap">
-                    <Icon className="h-4 w-4 text-primary" />
-                    <span>{t.name}</span>
-                  </span>
-                  {t.badge === 'NEW' && (
-                    <span className="shrink-0 text-[9px] bg-primary/15 text-primary px-1.5 py-0.5 rounded-md font-bold">New</span>
-                  )}
-                </Link>
-              </DropdownMenuItem>
-            );
-          })}
-          <DropdownMenuItem
-            disabled
-            className="p-2.5 rounded-xl flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground"
-          >
-            <span className="flex items-center gap-2.5 whitespace-nowrap">
-              <BarChart3 className="h-4 w-4" />
-              <span>Adobe Analytics</span>
-            </span>
-            <span className="text-[9px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-md font-medium">Coming soon</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator className="my-1 border-border/40" />
-          <DropdownMenuItem asChild className="p-2.5 rounded-xl cursor-pointer focus:bg-accent transition-colors">
-            <Link href="/tools" className="flex items-center gap-2.5 w-full text-xs font-semibold text-foreground">
-              <LayoutGrid className="h-4 w-4 text-primary" />
-              <span>See all tools</span>
-            </Link>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {/* every tool has its own button (short names) */}
+      {MENU_TOOLS.map((t) => {
+        const Icon = TOOL_ICONS[t.iconName] ?? LayoutGrid;
+        const here = pathname === t.href || pathname.startsWith(t.href + '/');
+        return (
+          <Link key={t.id} href={t.href} title={t.name} className={item(here)} aria-current={here ? 'page' : undefined}>
+            <Icon className="rail-ico h-[18px] w-[18px] shrink-0" />
+            {label(t.navLabel ?? t.name)}
+          </Link>
+        );
+      })}
+
+      {/* the tools page (all tools, coming soon ones too): icon only */}
+      <Link
+        href="/tools"
+        title="See all tools"
+        aria-label="See all tools"
+        className={item(pathname === '/tools')}
+        aria-current={pathname === '/tools' ? 'page' : undefined}
+      >
+        <LayoutGrid className="h-[18px] w-[18px] shrink-0" />
+      </Link>
 
       <button
         type="button"
@@ -308,7 +291,7 @@ export function RailNav({
         <span className="w-[18px] text-center shrink-0" aria-hidden="true">
           ☕
         </span>
-        {label('Buy me coffee')}
+        {label('Buy me coffee', true)}
       </button>
 
       <button

@@ -9,6 +9,7 @@ import { AuthProvider } from '@/components/AuthProvider';
 import { CreditsProvider } from '@/components/CreditsProvider';
 import { CoffeeSupport } from '@/components/support/CoffeeSupport';
 import { AssistantLauncher } from '@/components/assistant/AssistantLauncher';
+import { WhatsAppFloat } from './WhatsAppFloat';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -31,6 +32,8 @@ export function AppShell({ children }: AppShellProps) {
           </div>
           <Toaster />
           <CoffeeSupport />
+          {/* WhatsApp group button, bottom-left corner */}
+          <WhatsAppFloat />
           {/* robot assistant on the LEFT, so it never covers the coffee button on the right */}
           <AssistantLauncher />
         </TooltipProvider>
