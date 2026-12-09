@@ -8,7 +8,7 @@ import {
 import {
   MAX_OUTPUT_MP, SCALES, Scale, formatMp, outputSize, scaleAllowed, stockNote, suggestedScale, upscaledName,
 } from "@/lib/upscale/sizes";
-import { hasTransparency, loadImage, toJpg, upscaleImage, type UpscaleResult } from "@/lib/upscale/engine";
+import { ENGINE_LABEL, hasTransparency, loadImage, toJpg, upscaleImage, type Engine, type UpscaleResult } from "@/lib/upscale/engine";
 
 const MAX_FILES = 50;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
@@ -70,6 +70,7 @@ export default function UpscaleStudioPage() {
   const [zoom, setZoom] = useState(1);
   const [split, setSplit] = useState(50);
   const [zipping, setZipping] = useState(false);
+  const [engine, setEngine] = useState<Engine | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   function update(id: string, patch: Partial<Item>) {
@@ -161,6 +162,7 @@ export default function UpscaleStudioPage() {
             signal: ctrl.signal,
             onStage: (s) => update(it.id, { stage: s }),
             onProgress: (p) => update(it.id, { progress: p }),
+            onEngine: setEngine,
           });
           if (prev?.result) URL.revokeObjectURL(prev.result.url);
           update(it.id, { status: "done", progress: 1, result, usedScale: use, stage: undefined });
@@ -382,6 +384,12 @@ export default function UpscaleStudioPage() {
                   {working.stage === "working" && `Upscaling ${working.name}: ${Math.round(working.progress * 100)}%`}
                   {working.stage === "finishing" && "Finishing…"}
                 </p>
+                {engine && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Running on your {ENGINE_LABEL[engine]}.
+                    {(engine === "wasm" || engine === "cpu") && " Your graphics card could not run the AI, so this takes longer; 2x is quickest."}
+                  </p>
+                )}
               </div>
             )}
 
