@@ -23,7 +23,7 @@ export function AppShell({ children }: AppShellProps) {
       <CreditsProvider>
         <TooltipProvider delayDuration={150}>
           {/* transparent, so the page atmosphere (glow, dot grid) shows through */}
-          <div className="min-h-screen flex flex-col text-foreground w-full overflow-x-hidden">
+          <div className="min-h-screen flex flex-col text-foreground w-full overflow-x-clip">
             {/* Full-width sticky horizontal header */}
             <Header />
             <main className={fullBleed ? 'flex-1 w-full' : 'flex-1 w-full p-4 sm:p-6'}>
