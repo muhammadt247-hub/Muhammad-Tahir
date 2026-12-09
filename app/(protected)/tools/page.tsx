@@ -2,30 +2,12 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import {
-  Search,
-  Sparkles,
-  Scissors,
-  FileImage,
-  Maximize2,
-  Shapes,
-  Wand2,
-  CalendarDays,
-  ArrowRight,
-  X,
-} from 'lucide-react';
+import { Search, Sparkles, ArrowRight, X } from 'lucide-react';
 import { TOOLS_REGISTRY, ToolTag } from '@/config/tools';
+import { TOOL_ICONS } from '@/config/tool-icons';
 import { cn } from '@/lib/utils';
 
-const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
-  Sparkles,
-  Scissors,
-  FileImage,
-  Maximize2,
-  Shapes,
-  Wand2,
-  CalendarDays,
-};
+const ICON_MAP = TOOL_ICONS;
 
 const ALL_PILL_CATEGORIES: ToolTag[] = [
   'Generate',

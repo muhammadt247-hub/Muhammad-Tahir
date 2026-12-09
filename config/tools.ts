@@ -66,15 +66,6 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
     status: 'live',
   },
   {
-    id: 'prompt-engine',
-    name: 'Prompt Engine',
-    description: 'Turn an image or an idea into a good AI image prompt.',
-    iconName: 'Wand2',
-    tag: 'Generate',
-    badge: 'UPCOMING',
-    status: 'soon',
-  },
-  {
     id: 'seasonal-calendar',
     name: 'Seasonal Opportunity Planner',
     description: 'Know what to create for Adobe Stock and when to upload it: events by country, AI ideas and demand scores, updated daily.',
