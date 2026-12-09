@@ -3,6 +3,8 @@ export type ToolTag = 'Generate' | 'Convert & Prepare' | 'Enhance' | 'Plan';
 export interface ToolRegistryItem {
   id: string;
   name: string;
+  // short name for the header menu
+  navLabel?: string;
   description: string;
   href?: string;
   iconName: string;
@@ -26,6 +28,7 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
   {
     id: 'background-remover',
     name: 'Background Remover',
+    navLabel: 'BG Remover',
     description: 'Remove image backgrounds free, right in your browser.',
     href: '/tools/background-remover',
     iconName: 'Scissors',
@@ -38,6 +41,7 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
   {
     id: 'image-converter',
     name: 'Image Converter',
+    navLabel: 'Converter',
     description: 'Convert, resize and compress images in your browser.',
     href: '/tools/image-converter',
     iconName: 'FileImage',
@@ -48,6 +52,7 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
   {
     id: 'upscale-studio',
     name: 'Upscale Studio',
+    navLabel: 'Upscaler',
     description: 'Make small images 2x, 4x or 8x bigger and sharper with AI, free in your browser.',
     href: '/tools/upscale-studio',
     iconName: 'Maximize2',
@@ -58,6 +63,7 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
   {
     id: 'svg-vectorizer',
     name: 'Image to SVG Vectorizer',
+    navLabel: 'Vectorizer',
     description: 'Turn raster images into clean, scalable vectors.',
     href: '/tools/vectorizer',
     iconName: 'Shapes',
@@ -68,6 +74,7 @@ export const TOOLS_REGISTRY: ToolRegistryItem[] = [
   {
     id: 'seasonal-calendar',
     name: 'Seasonal Opportunity Planner',
+    navLabel: 'Seasonal Planner',
     description: 'Know what to create for Adobe Stock and when to upload it: events by country, AI ideas and demand scores, updated daily.',
     href: '/tools/seasonal-calendar',
     iconName: 'CalendarDays',

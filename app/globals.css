@@ -393,6 +393,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .robot-dance > svg, .robot-dance .rb-arm, .robot-note { animation: none !important; }
 }
+/* the WhatsApp button shares the bottom-left corner with the coffee pop-up: it steps aside while the pop-up is open */
+body:has(.coffee-popup) .wa-float { opacity: 0; pointer-events: none; transform: scale(0.6); }
+.wa-float { transition: opacity 0.25s, transform 0.25s; }
+
 /* small phones: the coffee banner (left) and the help bubble would overlap, so hide the bubble while the banner shows */
 @media (max-width: 639px) { body:has(.coffee-popup) .robot-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) {
@@ -406,8 +410,8 @@ body {
   width: var(--w);
   max-width: 100%;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
+  gap: 2px;
+  padding: 3px;
   border: 1px solid hsl(var(--border));
   border-radius: 999px;
   background: hsl(var(--card) / 0.55);
@@ -422,16 +426,24 @@ body {
   display: inline-flex;
   align-items: center;
   flex: none;
-  height: 38px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 9px;
   border-radius: 999px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+
   font-weight: 600;
   white-space: nowrap;
   transition: background-color 0.2s, color 0.2s;
 }
-.rail-label { display: inline-block; max-width: 170px; margin-left: 8px; overflow: hidden; }
+.rail-label { display: inline-block; max-width: 170px; margin-left: 6px; overflow: hidden; }
 .rail-chevron { margin-left: 4px; }
+/* open menu: names only (icons come back when it shrinks to icons) */
+.rail-nav:not(.is-rail) .rail-ico { display: none; }
+.rail-nav:not(.is-rail) .rail-ico + .rail-label { margin-left: 0; }
+/* not enough room for every name: the coffee button shows only its cup */
+.rail-nav.is-compact .rail-optional { display: none; }
+/* icons only because the screen is narrow: the open/shrink arrow has nothing to open */
+.rail-nav.is-forced .rail-toggle { display: none; }
 .rail-toggle { border: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)); }
 .rail-toggle svg { transition: transform 0.5s cubic-bezier(0.32, 1.16, 0.42, 1); }
 .rail-nav.is-rail .rail-toggle svg { transform: rotate(180deg); }
@@ -469,7 +481,7 @@ body {
   box-shadow: 0 6px 16px hsl(var(--primary) / 0.25);
   clip-path: inset(0 100% 0 0 round 999px);
 }
-.rail-nav .rail-item { position: relative; z-index: 1; }
+.rail-nav .rail-item { position: relative; z-index: 1; text-transform: none; letter-spacing: 0; }
 .rail-nav .rail-item.lit:not([data-keep-colour]) { color: hsl(var(--primary-foreground)); }
 /* until the sliding layer is placed (first moment after loading), the current item shows a plain orange background */
 .rail-nav:not(.pill-ready) .rail-item.is-current { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
