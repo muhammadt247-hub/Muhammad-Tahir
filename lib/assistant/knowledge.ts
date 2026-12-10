@@ -120,6 +120,10 @@ IMAGE TO SVG VECTORIZER (page: vectorizer, login needed)
 UPSCALE STUDIO (page: upscale_studio, login needed)
 - Makes images 2x, 4x or 8x bigger and sharper with AI, free, in the browser (not uploaded). Shows if the result
   reaches the 4 MP stock minimum. Download as JPG or PNG, or all as ZIP.
+- Pro AI (Real-ESRGAN, trained on real photos) runs on computers whose browser supports WebGPU (recent Chrome/Edge):
+  it rebuilds real detail (hair, eyes, fabric, leaves) and keeps the original light and colours exactly. The first
+  time it downloads a 34 MB model, then it is saved in the browser. Pictures up to 4 MP use Pro AI; bigger ones and
+  older computers use the standard AI. Totally free, no credits. It does not invent new details or change faces.
 
 SEASONAL OPPORTUNITY PLANNER (page: seasonal_planner, login needed)
 - Upcoming holidays, shopping days, seasons and events for the USA, UK, Canada, Australia, Germany, France, Italy,

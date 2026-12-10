@@ -71,6 +71,8 @@ export default function UpscaleStudioPage() {
   const [split, setSplit] = useState(50);
   const [zipping, setZipping] = useState(false);
   const [engine, setEngine] = useState<Engine | null>(null);
+  const [pro, setPro] = useState<boolean | null>(null);
+  const [modelShare, setModelShare] = useState<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   function update(id: string, patch: Partial<Item>) {
@@ -163,6 +165,8 @@ export default function UpscaleStudioPage() {
             onStage: (s) => update(it.id, { stage: s }),
             onProgress: (p) => update(it.id, { progress: p }),
             onEngine: setEngine,
+            onModel: (share) => setModelShare(share < 1 ? share : null),
+            onPro: setPro,
           });
           if (prev?.result) URL.revokeObjectURL(prev.result.url);
           update(it.id, { status: "done", progress: 1, result, usedScale: use, stage: undefined });
@@ -260,7 +264,7 @@ export default function UpscaleStudioPage() {
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Upscale Studio</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Make small images 2x, 4x or 8x bigger and sharper with AI. Free, and your pictures never leave your computer.
+          Make small images 2x, 4x or 8x bigger and sharper with Pro AI that rebuilds real photo detail and keeps the original light and colours. Free, and your pictures never leave your computer.
         </p>
       </div>
 
@@ -380,11 +384,19 @@ export default function UpscaleStudioPage() {
                   <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${Math.round(working.progress * 100)}%` }} />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  {working.stage === "model" && "Loading the AI model (about 3 MB, only the first time)…"}
+                  {working.stage === "model" &&
+                    (modelShare !== null
+                      ? `Downloading the Pro AI model (about 34 MB, only the first time): ${Math.round(modelShare * 100)}%`
+                      : "Loading the AI model…")}
                   {working.stage === "working" && `Upscaling ${working.name}: ${Math.round(working.progress * 100)}%`}
                   {working.stage === "finishing" && "Finishing…"}
                 </p>
-                {engine && (
+                {pro && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Pro AI on your graphics card: real photo detail, original light and colours kept.
+                  </p>
+                )}
+                {!pro && engine && (
                   <p className="text-[11px] text-muted-foreground">
                     Running on your {ENGINE_LABEL[engine]}.
                     {(engine === "wasm" || engine === "cpu") && " Your graphics card could not run the AI, so this takes longer; 2x is quickest."}
