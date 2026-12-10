@@ -4,6 +4,8 @@
 // The model files are served from our own site (public/models/upscale), nothing is uploaded.
 import type { Tensor4D } from '@tensorflow/tfjs';
 import type { Scale } from './sizes';
+import { loadProUpscaler, markProBroken, proPass4, proUpscaleAvailable } from './pro';
+import { applyDifference, colorDifference } from './color-lock';
 
 type UpscalerInstance = {
   upscale: (
@@ -265,6 +267,35 @@ export function hasTransparency(img: HTMLImageElement): boolean {
   return false;
 }
 
+// Pro AI is used for inputs up to this size (bigger ones take minutes on a normal graphics card)
+const PRO_MAX_INPUT_MP = 4;
+
+// Keep the original light and colours: measure how the result differs from the original at the
+// original size, and remove that difference everywhere. The new fine detail stays.
+async function lockColours(orig: HTMLCanvasElement, big: HTMLCanvasElement, signal: AbortSignal): Promise<void> {
+  const w = orig.width, h = orig.height, W = big.width, H = big.height;
+  const small = document.createElement('canvas');
+  small.width = w;
+  small.height = h;
+  const sctx = small.getContext('2d', { willReadFrequently: true });
+  const octx = orig.getContext('2d', { willReadFrequently: true });
+  const bctx = big.getContext('2d', { willReadFrequently: true });
+  if (!sctx || !octx || !bctx) return;
+  sctx.imageSmoothingEnabled = true;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(big, 0, 0, w, h);
+  const diff = colorDifference(octx.getImageData(0, 0, w, h).data, sctx.getImageData(0, 0, w, h).data, w, h);
+  const ROWS = Math.max(1, Math.floor(4_000_000 / W)); // about 16 MB at a time
+  for (let y = 0; y < H; y += ROWS) {
+    if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    const rows = Math.min(ROWS, H - y);
+    const part = bctx.getImageData(0, y, W, rows);
+    applyDifference(part.data, W, y, y + rows, diff, w, h);
+    bctx.putImageData(part, 0, y);
+    await breathe();
+  }
+}
+
 export type UpscaleResult = { blob: Blob; url: string; w: number; h: number };
 
 export async function upscaleImage(
@@ -276,6 +307,8 @@ export async function upscaleImage(
     onStage: (s: 'model' | 'working' | 'finishing') => void;
     onProgress: (p: number) => void;
     onEngine?: (e: Engine) => void;
+    onModel?: (share: number) => void;
+    onPro?: (pro: boolean) => void;
   },
 ): Promise<UpscaleResult> {
   // The AI reads colour only. See-through pixels are painted white first, so edges stay clean.
@@ -290,8 +323,31 @@ export async function upscaleImage(
   ictx.fillRect(0, 0, w, h);
   ictx.drawImage(img, 0, 0);
 
-  const passes: Pass[] = scale === 8 ? [4, 2] : [scale];
+  // Pro AI (Real-ESRGAN, real-photo detail) when the graphics card supports it. It always makes 4x:
+  // 2x is a 4x result shrunk in half (sharper than the old 2x), 8x adds the old 2x pass on top.
+  // Very big inputs keep the older, faster model.
   let current: HTMLCanvasElement = input;
+  let passes: Pass[] = scale === 8 ? [4, 2] : [scale];
+  let pro = false;
+  if ((w * h) / 1e6 <= PRO_MAX_INPUT_MP && (await proUpscaleAvailable())) {
+    try {
+      opts.onStage('model');
+      await loadProUpscaler((share) => opts.onModel?.(share));
+      opts.onPro?.(true);
+      opts.onStage('working');
+      const share = scale === 8 ? 0.8 : 1;
+      current = await proPass4(input, opts.signal, (p) => opts.onProgress(p * share));
+      pro = true;
+      passes = scale === 8 ? [2] : [];
+    } catch (e) {
+      if (opts.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e;
+      console.warn('Pro upscaler failed, using the standard one', e);
+      markProBroken();
+      opts.onPro?.(false);
+      current = input;
+    }
+  }
+  if (!pro) opts.onPro?.(false);
   for (let i = 0; i < passes.length; i++) {
     opts.onStage('model');
     await getUpscaler(passes[i]);
@@ -300,7 +356,7 @@ export async function upscaleImage(
       current,
       passes[i],
       opts.signal,
-      (p) => opts.onProgress((i + p) / passes.length),
+      (p) => opts.onProgress(pro ? 0.8 + 0.2 * p : (i + p) / passes.length),
       (e) => opts.onEngine?.(e),
     );
   }
@@ -314,7 +370,10 @@ export async function upscaleImage(
   out.height = H;
   const octx = out.getContext('2d', { willReadFrequently: opts.keepAlpha });
   if (!octx) throw new Error('Your browser could not make the big image.');
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
   octx.drawImage(big, 0, 0, W, H);
+  await lockColours(input, out, opts.signal);
 
   if (opts.keepAlpha) {
     // Put the see-through parts back: the outline is enlarged smoothly from the original.

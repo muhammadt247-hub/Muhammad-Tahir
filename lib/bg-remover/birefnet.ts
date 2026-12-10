@@ -5,12 +5,12 @@
 // with busy backgrounds, thin parts and objects that touch the picture's edge.
 // Without WebGPU the page keeps using the older model, so nothing breaks on older computers.
 import type * as Ort from "onnxruntime-web";
+import { cachedModel, webgpuF16 } from "../model-cache";
 
 // Pinned to one exact version of the model files, so a change upstream can never change our results.
 const REV = "962e67969ec6acec9c19fab76acee4f5e22e990c";
 export const BIREFNET_URL = `https://huggingface.co/studioludens/birefnet-lite-512/resolve/${REV}/onnx/model_fp16.onnx`;
 const SIZE = 512;
-const CACHE = "orbinexa-models-v1";
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
@@ -20,55 +20,7 @@ let loading: Promise<Ort.InferenceSession> | null = null;
 let halfInput = false;
 
 /** True when this browser can run the Pro model on the graphics card (with half-precision support). */
-export async function proSupported(): Promise<boolean> {
-  try {
-    const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } }).gpu;
-    if (!gpu) return false;
-    const adapter = await gpu.requestAdapter();
-    return !!adapter && adapter.features.has("shader-f16");
-  } catch {
-    return false;
-  }
-}
-
-/** Downloads the model once; later visits read it from the browser's own storage. */
-async function modelBytes(onProgress?: (share: number) => void): Promise<ArrayBuffer> {
-  let cache: Cache | null = null;
-  try {
-    cache = await caches.open(CACHE);
-    const hit = await cache.match(BIREFNET_URL);
-    if (hit) return await hit.arrayBuffer();
-  } catch {
-    cache = null; // private windows may block storage: just download
-  }
-  const res = await fetch(BIREFNET_URL);
-  if (!res.ok || !res.body) throw new Error(`Model download failed (${res.status}).`);
-  const total = Number(res.headers.get("content-length")) || 98_484_532;
-  const reader = res.body.getReader();
-  const parts: Uint8Array[] = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    got += value.length;
-    onProgress?.(Math.min(1, got / total));
-  }
-  const buf = new Uint8Array(got);
-  let o = 0;
-  for (const p of parts) {
-    buf.set(p, o);
-    o += p.length;
-  }
-  if (cache) {
-    try {
-      await cache.put(BIREFNET_URL, new Response(buf.slice().buffer, { headers: { "content-type": "application/octet-stream" } }));
-    } catch {
-      /* storage full: fine, it downloads again next time */
-    }
-  }
-  return buf.buffer;
-}
+export const proSupported = webgpuF16;
 
 export function loadPro(onProgress?: (share: number) => void): Promise<Ort.InferenceSession> {
   if (session) return Promise.resolve(session);
@@ -76,7 +28,7 @@ export function loadPro(onProgress?: (share: number) => void): Promise<Ort.Infer
     loading = (async () => {
       ort = await import("ort-pro/webgpu");
       ort.env.logLevel = "error"; // hide the runtime's harmless setup notices
-      const bytes = await modelBytes(onProgress);
+      const bytes = await cachedModel(BIREFNET_URL, 98_484_532, onProgress);
       const s = await ort.InferenceSession.create(new Uint8Array(bytes), {
         executionProviders: ["webgpu"],
         graphOptimizationLevel: "all",
