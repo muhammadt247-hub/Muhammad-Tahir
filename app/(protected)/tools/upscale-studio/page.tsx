@@ -10,7 +10,9 @@ import {
 } from "@/lib/upscale/sizes";
 import { ENGINE_LABEL, hasTransparency, loadImage, toJpg, upscaleImage, type Engine, type UpscaleResult } from "@/lib/upscale/engine";
 
-const MAX_FILES = 50;
+// No limit on how many pictures. Big batches are saved as several ZIP files of about this size each,
+// because one huge ZIP can be more than a browser can hold in memory.
+const ZIP_PART_BYTES = 800 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 const ZOOMS = [1, 2, 4];
 
@@ -96,11 +98,9 @@ export default function UpscaleStudioPage() {
     if (!list) return;
     const files = Array.from(list).filter((f) => ALLOWED.includes(f.type));
     const skipped = list.length - files.length;
-    const room = MAX_FILES - itemsRef.current.length;
-    const take = files.slice(0, Math.max(0, room));
+    const take = files;
     const notes: string[] = [];
     if (skipped) notes.push(`${skipped} file(s) skipped: only JPG, PNG and WebP pictures work here.`);
-    if (files.length > take.length) notes.push(`Only ${MAX_FILES} pictures at a time.`);
     setNotice(notes.join(" "));
 
     const added: Item[] = [];
@@ -207,8 +207,10 @@ export default function UpscaleStudioPage() {
     setZipping(true);
     try {
       const JSZip = (await import("jszip")).default;
-      const zip = new JSZip();
       const used = new Set<string>();
+      // split into parts so a big batch never runs the browser out of memory
+      const parts: { name: string; blob: Blob }[][] = [[]];
+      let size = 0;
       for (const it of done) {
         const ext = extFor(it, format);
         const first = upscaledName(it.name, it.usedScale as Scale, ext);
@@ -216,12 +218,23 @@ export default function UpscaleStudioPage() {
         let k = 2;
         while (used.has(name.toLowerCase())) name = first.replace(/\.(png|jpg)$/, `-${k++}.$1`);
         used.add(name.toLowerCase());
-        zip.file(name, ext === "jpg" ? await toJpg((it.result as UpscaleResult).blob) : (it.result as UpscaleResult).blob);
+        const blob = (it.result as UpscaleResult).blob;
+        if (size > 0 && size + blob.size > ZIP_PART_BYTES) {
+          parts.push([]);
+          size = 0;
+        }
+        parts[parts.length - 1].push({ name, blob });
+        size += blob.size;
       }
-      const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
-      const url = URL.createObjectURL(blob);
-      saveBlob(url, "orbinexa-upscaled.zip");
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      for (let p = 0; p < parts.length; p++) {
+        const zip = new JSZip();
+        for (const f of parts[p]) zip.file(f.name, f.name.endsWith(".jpg") ? await toJpg(f.blob) : f.blob);
+        const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+        const url = URL.createObjectURL(blob);
+        saveBlob(url, parts.length > 1 ? `orbinexa-upscaled-part${p + 1}-of-${parts.length}.zip` : "orbinexa-upscaled.zip");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        if (parts.length > 1) setNotice(`Saved ZIP part ${p + 1} of ${parts.length}.`);
+      }
     } catch {
       setNotice("Could not make the ZIP file. Please try again.");
     } finally {
@@ -470,9 +483,7 @@ export default function UpscaleStudioPage() {
                 )}
               </div>
             ))}
-            {items.length < MAX_FILES && (
-              <DropZone dragging={dragging} setDragging={setDragging} onFiles={addFiles} />
-            )}
+            <DropZone dragging={dragging} setDragging={setDragging} onFiles={addFiles} />
           </div>
           {sel?.status === "failed" && sel.error && (
             <p className="flex items-start gap-2 text-xs text-red-600"><AlertCircle className="h-4 w-4 shrink-0" /> {sel.error}</p>
@@ -522,7 +533,7 @@ function DropZone({
           <p className="text-sm font-medium text-foreground">
             Drag &amp; drop pictures, or <span className="underline underline-offset-4">browse</span>
           </p>
-          <p className="text-xs text-muted-foreground mt-1">JPG, PNG or WebP · up to {MAX_FILES} at a time · result up to {MAX_OUTPUT_MP} MP</p>
+          <p className="text-xs text-muted-foreground mt-1">JPG, PNG or WebP · as many as you like · result up to {MAX_OUTPUT_MP} MP</p>
         </>
       ) : (
         <ImagePlus className="h-5 w-5 text-muted-foreground" />
