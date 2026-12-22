@@ -69,9 +69,9 @@ const GenerateRequestSchema = z.object({
   customBlockedWords: z.array(z.string()).optional().default([]),
 });
 
-// Title limit per stock site (official CSV rules, checked Nov 2026): Adobe 70, Freepik 100, others as chosen
+// Title limit per stock site: Adobe 150 (owner's choice, see config/platforms.ts), Freepik 100, others as chosen
 function platformTitleMax(platform: string, requested: number): number {
-  if (platform === 'adobe-stock') return Math.min(70, requested);
+  if (platform === 'adobe-stock') return Math.min(PLATFORM_SPECS['adobe-stock'].maxTitleLength, requested);
   if (platform === 'freepik') return Math.min(100, requested);
   return requested;
 }
@@ -80,7 +80,7 @@ function platformTitleMax(platform: string, requested: number): number {
 const ADOBE_CATEGORY_GUIDE =
   '1 Animals (animals, insects, pets), 2 Buildings and Architecture (homes, interiors, offices), 3 Business (offices, business concepts, finance, money), 4 Drinks, 5 The Environment (nature, weather, climate, sustainability), 6 States of Mind (emotions, abstract concepts, mental health), 7 Food, 8 Graphic Resources (backgrounds, textures, patterns, icons, symbols), 9 Hobbies and Leisure, 10 Industry (work, manufacturing, construction, energy), 11 Landscapes (vistas, cities, scenic views), 12 Lifestyle (people at home, work and play, daily life), 13 People (portraits of individuals), 14 Plants and Flowers, 15 Culture and Religion, 16 Science (research, medical, laboratory), 17 Social Issues, 18 Sports (sports and fitness), 19 Technology (computers, phones, devices), 20 Transport, 21 Travel (tourism, destinations, landmarks)';
 
-// Keyword count the site accepts (Adobe 49, others 50), never below 5
+// Keyword count the site accepts (50), never below 5
 function platformKeywordMax(platform: string, requested: number): number {
   const spec = PLATFORM_SPECS[platform as PlatformId] ?? PLATFORM_SPECS['adobe-stock'];
   const n = Number.isFinite(requested) ? Math.round(requested) : spec.defaultKeywordsCount;
@@ -373,7 +373,7 @@ export async function POST(req: NextRequest) {
       avoidTitles = [],
       currentTitle,
     } = parsed.data;
-    // Never ask for more keywords than the selected site accepts (Adobe 49, others 50)
+    // Never ask for more keywords than the selected site accepts (50)
     const keywordsMaxCount = platformKeywordMax(platform, requestedKeywords);
 
     // 4a. Count images on server from validated request body (reject < 1 or > MAX_IMAGES_PER_REQUEST)

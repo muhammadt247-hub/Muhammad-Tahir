@@ -34,18 +34,19 @@ describe('Adobe Stock CSV', () => {
     expect([adobeCategory(1), adobeCategory(21), adobeCategory(0), adobeCategory(22), adobeCategory(2.5), adobeCategory('7'), adobeCategory(undefined)]).toEqual(['1', '21', '', '', '', '7', '']);
   });
 
-  it('removes commas from titles and keeps them at most 70 characters', () => {
-    const long = 'Fresh red apple, green leaf and water drops on an old rustic wooden kitchen table in morning light';
+  it('removes commas from titles and keeps them at most 150 characters', () => {
+    const long = 'Fresh red apple, green leaf and water drops on an old rustic wooden kitchen table in morning light beside a woven basket of green pears and a folded linen cloth near the window';
     const t = titleForPlatform(long, 'adobe-stock');
     expect(t).not.toContain(',');
-    expect(t.length).toBeLessThanOrEqual(70);
+    expect(t.length).toBeLessThanOrEqual(150);
+    expect(t.length).toBeGreaterThan(70);
     expect(t.startsWith('Fresh red apple green leaf')).toBe(true);
   });
 
-  it('keeps at most 49 keywords, drops repeats and blanks, and never splits a keyword', () => {
+  it('keeps at most 50 keywords, drops repeats and blanks, and never splits a keyword', () => {
     const many = Array.from({ length: 60 }, (_, i) => 'word' + i);
-    expect(cleanKeywordsForExport(many, 49)).toHaveLength(49);
-    expect(cleanKeywordsForExport(['Apple', 'apple', ' ', 'red, ripe', 'a;b'], 49)).toEqual(['Apple', 'red ripe', 'a b']);
+    expect(cleanKeywordsForExport(many, 50)).toHaveLength(50);
+    expect(cleanKeywordsForExport(['Apple', 'apple', ' ', 'red, ripe', 'a;b'], 50)).toEqual(['Apple', 'red ripe', 'a b']);
   });
 
   it('escapes quotes and removes line breaks inside a cell', () => {
@@ -83,7 +84,7 @@ describe('Adobe Stock CSV', () => {
 
   it('keeps every file under 1 MB', () => {
     const big = Array.from({ length: 3000 }, (_, i) =>
-      item({ originalName: `f${i}.jpg`, keywords: Array.from({ length: 49 }, (_, k) => 'keyword number ' + k) })
+      item({ originalName: `f${i}.jpg`, keywords: Array.from({ length: 50 }, (_, k) => 'keyword number ' + k) })
     );
     const files = generateMarketplaceCsvFiles(big, 'adobe-stock');
     expect(files.length).toBeGreaterThan(1);

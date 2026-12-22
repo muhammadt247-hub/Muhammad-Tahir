@@ -73,7 +73,7 @@ CSV / METADATA GENERATOR (page: generator, login needed)
 - Upload images (JPG, PNG, WebP photos and illustrations, also vectors and video frames). The AI writes a title,
   keywords and (for some sites) a description for each image. You review, edit, then export a CSV ready to upload.
 - Choose the stock site first: Adobe Stock, Shutterstock, Freepik or General. Columns and limits follow each site's
-  rules: Adobe titles up to 70 characters and up to 49 keywords (the first 10 matter most); Shutterstock uses the
+  rules: Adobe titles up to 150 characters (Adobe recommends about 70) and up to 50 keywords (the first 10 matter most); Shutterstock uses the
   title as "Description", adds 1-2 categories, 7-50 keywords; Freepik titles of 35-100 characters, 5-50 keywords
   (about 20 relevant ones are enough).
 - Settings: title length, keyword count, keyword style (single words, two-word phrases or mixed), title prefix and

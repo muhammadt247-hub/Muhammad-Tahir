@@ -178,7 +178,7 @@ export function HelpDialog({ open, onOpenChange }: HelpDialogProps) {
                   <div className="p-3 rounded-xl bg-card border border-border/50 space-y-1">
                     <p className="font-semibold text-foreground">2. Select Target Marketplace</p>
                     <p className="text-[11px]">
-                      Switch between Adobe Stock (title + 49 tags), Shutterstock (title + description + 50 tags), Freepik, or Generic. Title and keyword counters alert you in amber if marketplace limits are exceeded.
+                      Switch between Adobe Stock (title + 50 tags), Shutterstock (title + description + 50 tags), Freepik, or Generic. Title and keyword counters alert you in amber if marketplace limits are exceeded.
                     </p>
                   </div>
 

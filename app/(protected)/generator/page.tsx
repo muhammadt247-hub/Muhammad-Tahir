@@ -1052,7 +1052,7 @@ export default function GeneratorPage() {
       }
       if (check.adjustedTitles > 0) {
         toast.info(
-          `${check.adjustedTitles} title(s) were adjusted for ${settings.platform === 'adobe-stock' ? 'Adobe Stock (no commas, max 70 characters)' : 'the site length limit'}.`
+          `${check.adjustedTitles} title(s) were adjusted for ${settings.platform === 'adobe-stock' ? 'Adobe Stock (no commas, max 150 characters)' : 'the site length limit'}.`
         );
       }
       const files = generateMarketplaceCsvFiles(exportData, settings.platform);

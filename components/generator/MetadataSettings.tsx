@@ -42,7 +42,7 @@ interface MetadataSettingsProps {
 // Short reminders of each site's official rules (checked Nov 2026)
 const PLATFORM_NOTES: Partial<Record<PlatformId, string>> = {
   'adobe-stock':
-    'Adobe Stock: titles up to 70 characters, the first 10 keywords matter most. AI images: tick "Created using generative AI tools" after uploading.',
+    'Adobe Stock: titles up to 150 characters (Adobe recommends about 70), up to 50 keywords, the first 10 keywords matter most. AI images: tick "Created using generative AI tools" after uploading.',
   shutterstock:
     'Shutterstock: the title is exported as the Description, with 1-2 categories picked for you. Shutterstock does not accept AI-generated images.',
   freepik:

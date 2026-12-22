@@ -47,7 +47,8 @@ export interface PlatformConfig {
 
 // Checked against the official contributor help pages in November 2026 (re-check now and then):
 // - Adobe Stock CSV: Filename, Title (max 70 characters, no commas), Keywords (max 50, ordered by importance).
-//   Adobe also says the first 10 keywords matter most. We keep 49 as the keyword cap (the upload form limit).
+//   Adobe also says the first 10 keywords matter most. The site owner chose to allow titles up to 150
+//   characters and 50 keywords (December 2026); set maxTitleLength back to 70 if Adobe refuses long titles.
 // - Shutterstock CSV: Filename, Description, Keywords, Categories (1 required, 2nd optional). The description
 //   is the title (a factual sentence, max 2048 characters). Keywords 7 to 50.
 // - Freepik (Magnific) CSV: File name; Title; Keywords, separated by semicolons, keywords by commas.
@@ -60,12 +61,12 @@ export const PLATFORM_SPECS: Record<PlatformId, PlatformConfig> = {
     // Category is Adobe's optional column (number 1-21); left empty when unknown, then Adobe suggests one
     columns: ['Filename', 'Title', 'Keywords', 'Category'],
     hasDescription: false,
-    defaultTitleLength: 70,
+    defaultTitleLength: 150,
     minTitleLength: 30,
-    maxTitleLength: 70, // Adobe Stock CSV title limit is 70 characters
-    defaultKeywordsCount: 45,
+    maxTitleLength: 150, // owner's choice, see the note above
+    defaultKeywordsCount: 50,
     minKeywordsCount: 10,
-    maxKeywordsCount: 49, // Adobe Stock strict limit is 49
+    maxKeywordsCount: 50, // Adobe Stock CSV limit
     categories: DEFAULT_PLATFORM_CATEGORIES,
   },
   'general': {
