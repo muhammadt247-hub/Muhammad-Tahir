@@ -15,7 +15,7 @@ export interface GeneratorResultExportItem {
 
 // Adobe Stock CSV rules (official "Adobe Stock CSV requirements" page, checked December 2026):
 // at most 5,000 rows and 1 MB per file, filename at most 30 characters, title at most 70 characters
-// without commas, at most 50 keywords. We stay at 49 keywords (the upload form limit).
+// without commas, at most 50 keywords. The site owner chose to allow 150-character titles (see config/platforms.ts).
 export const ADOBE_MAX_ROWS = 5000;
 export const ADOBE_MAX_BYTES = 1024 * 1024;
 export const ADOBE_MAX_FILENAME = 30;
@@ -47,7 +47,7 @@ export function cleanKeywordsForExport(keywords: string[] | undefined, max: numb
   return out;
 }
 
-// The title as each site accepts it. Adobe: no commas and at most 70 characters.
+// The title as each site accepts it. Adobe: no commas and at most 150 characters.
 export function titleForPlatform(title: string | undefined, platform: PlatformId): string {
   const spec = PLATFORM_SPECS[platform] || PLATFORM_SPECS['adobe-stock'];
   let t = oneLine(title);

@@ -32,7 +32,7 @@ const COLOR_WORDS = new Set([
 
 // Official limits per stock site (checked Nov 2026). "good" is a sensible range, not just the maximum.
 const RULES: Record<string, { name: string; titleGood: [number, number]; titleMax: number; kwMin: number; kwMax: number; noCommas: boolean }> = {
-  'adobe-stock': { name: 'Adobe Stock', titleGood: [35, 70], titleMax: 70, kwMin: 15, kwMax: 49, noCommas: true },
+  'adobe-stock': { name: 'Adobe Stock', titleGood: [35, 150], titleMax: 150, kwMin: 15, kwMax: 50, noCommas: true },
   shutterstock: { name: 'Shutterstock', titleGood: [40, 200], titleMax: 2048, kwMin: 7, kwMax: 50, noCommas: false },
   freepik: { name: 'Freepik', titleGood: [35, 100], titleMax: 100, kwMin: 5, kwMax: 50, noCommas: false },
   general: { name: 'General', titleGood: [40, 120], titleMax: 200, kwMin: 10, kwMax: 50, noCommas: false },

@@ -12,7 +12,7 @@ interface KeywordEditorProps {
 export function KeywordEditor({
   keywords,
   onChange,
-  maxKeywords = 49,
+  maxKeywords = 50,
 }: KeywordEditorProps) {
   const [inputVal, setInputVal] = useState('');
 
